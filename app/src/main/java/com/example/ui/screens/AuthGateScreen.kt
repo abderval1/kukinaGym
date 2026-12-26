@@ -93,12 +93,24 @@ fun AuthGateScreen(viewModel: LeanCoachViewModel) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Kukina Gym",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                LeanCoachImage(
+                    resId = R.drawable.ic_kukina_logo,
+                    contentDescription = "Logótipo Kukina Gym",
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                )
+                Text(
+                    text = "Kukina Gym",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             IconButton(
                 onClick = { showLanguageDialog = true },
                 modifier = Modifier.testTag("auth_language_button")

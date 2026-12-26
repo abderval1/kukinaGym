@@ -138,6 +138,14 @@ fun OnboardingScreen(viewModel: LeanCoachViewModel) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.backBtn)
                         }
                     }
+                    LeanCoachImage(
+                        resId = R.drawable.ic_kukina_logo,
+                        contentDescription = "Logótipo Kukina Gym",
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Kukina Gym",
                         style = MaterialTheme.typography.titleLarge,

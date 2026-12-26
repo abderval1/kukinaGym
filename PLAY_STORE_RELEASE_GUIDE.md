@@ -14,18 +14,10 @@ Este projeto já está preparado para **testar, compilar, assinar e enviar autom
 
 ---
 
-## Passo 1 — Definir o Package Name definitivo (`applicationId`)
-A Google Play **não aceita** `com.example`. Antes de enviar para a Play Store, no teu repositório local/GitHub:
-1. Abre `app/build.gradle.kts` e altera **apenas** `applicationId`:
-   ```kotlin
-   applicationId = "com.kukinagym.app" // usa um identificador único teu
-   ```
-2. Abre `.github/workflows/deploy-playstore.yml` e coloca o **mesmo** valor em:
-   ```yaml
-   packageName: com.kukinagym.app
-   ```
-3. Se usares Firebase Auth/App Check na versão final, adiciona essa mesma app Android na consola do Firebase, descarrega o novo `app/google-services.json` e substitui o atual.
-4. *(Opcional)* Se quiseres gerar também APK mais leve no futuro, configura `isMinifyEnabled = true` apenas depois de testar o bundle em Teste Interno.
+## Passo 1 — Identificador da app (`com.kukina`)
+O identificador definitivo **`com.kukina`** já está configurado em `app/build.gradle.kts` (`applicationId = "com.kukina"`), em `app/google-services.json` e em `.github/workflows/deploy-playstore.yml` (`packageName: com.kukina`).
+
+- *(Opcional)* Se quiseres ativar ofuscação R8 no futuro, configura `isMinifyEnabled = true` apenas depois de testar o bundle em Teste Interno.
 
 > **Importante:** Não apagues nem alteres os blocos `signingConfigs` em `app/build.gradle.kts` — eles já estão ligados às variáveis de ambiente usadas pelo GitHub Actions.
 
