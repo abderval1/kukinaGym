@@ -80,6 +80,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.AccountType
 import com.example.data.AppAccent
+import com.example.data.PaywallMode
+import com.example.data.SubscriptionTier
 import com.example.i18n.Strings
 import com.example.ui.AppScreen
 import com.example.ui.LeanCoachViewModel
@@ -115,8 +117,13 @@ fun ProfileScreen(viewModel: LeanCoachViewModel) {
     val achievements by viewModel.achievements.collectAsState()
     val userEmail by viewModel.userEmail.collectAsState()
     val isSystemAdmin by viewModel.isSystemAdmin.collectAsState()
+    val subscriptionTier by viewModel.subscriptionTier.collectAsState()
+    val subscriptionStatus by viewModel.subscriptionStatus.collectAsState()
     val language by viewModel.language.collectAsState()
     val strings = remember(language) { Strings.forLanguage(language) }
+    val showTrainerSharingControls = isSystemAdmin ||
+        onboarding.accountType != AccountType.STUDENT ||
+        onboarding.linkedTrainerCode.isNotBlank()
 
     var showAuthDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -642,32 +649,48 @@ fun ProfileScreen(viewModel: LeanCoachViewModel) {
                         Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text("Privacidade e Segurança", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Partilhar fotos de evolução", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text("Permitir ao Personal Trainer ver as tuas fotos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (showTrainerSharingControls) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Partilhar fotos de evolução", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text("Permitir ao Personal Trainer ver as tuas fotos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = profile.sharePhotosWithTrainer,
+                                onCheckedChange = { checked -> viewModel.updateProfilePrefs { it.copy(sharePhotosWithTrainer = checked) } }
+                            )
                         }
-                        Switch(
-                            checked = profile.sharePhotosWithTrainer,
-                            onCheckedChange = { checked -> viewModel.updateProfilePrefs { it.copy(sharePhotosWithTrainer = checked) } }
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Partilhar peso atual", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text("Mostrar o peso mais recente no painel do treinador", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = profile.shareWeightWithTrainer,
+                                onCheckedChange = { checked -> viewModel.updateProfilePrefs { it.copy(shareWeightWithTrainer = checked) } }
+                            )
+                        }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Button(
+                        onClick = { viewModel.openPaywall(PaywallMode.MANAGE) },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("profile_pay_now_button")
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Partilhar peso atual", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text("Mostrar o peso mais recente no painel do treinador", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(
-                            checked = profile.shareWeightWithTrainer,
-                            onCheckedChange = { checked -> viewModel.updateProfilePrefs { it.copy(shareWeightWithTrainer = checked) } }
+                        Text(
+                            if (subscriptionTier == SubscriptionTier.FREE) {
+                                "Assinar Plano Pro (${subscriptionStatus.labelPt})"
+                            } else {
+                                "Gerir Plano (${subscriptionTier.name})"
+                            },
+                            fontWeight = FontWeight.Bold
                         )
                     }
                     OutlinedButton(
@@ -829,7 +852,7 @@ fun ProfileScreen(viewModel: LeanCoachViewModel) {
         AccountAuthDialog(
             strings = strings,
             currentEmail = userEmail,
-            onGoogleSuccess = { email, name -> viewModel.loginWithGoogleAccount(email, name) },
+            onGoogleSuccess = { email, name, uid -> viewModel.loginWithGoogleAccount(email, name, uid) },
             onRegisterNormal = { email, name -> viewModel.registerNormalAccount(email, name) },
             onLogout = { viewModel.logout() },
             onDismiss = { showAuthDialog = false }

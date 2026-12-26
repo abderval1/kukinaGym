@@ -82,21 +82,21 @@ data class FunnelSnapshot(
 const val SYSTEM_ADMIN_EMAIL = "gugurai923@gmail.com"
 
 enum class AppAccent(val code: String, val labelPt: String, val colorHex: Long, val onColorHex: Long) {
-    LIME("#CCFF00", "Verde-Lima", 0xFFCCFF00, 0xFF142000),
     ORANGE("#F97316", "Laranja Energia", 0xFFF97316, 0xFFFFFFFF),
     BLUE("#2563EB", "Azul Elétrico", 0xFF2563EB, 0xFFFFFFFF),
     PURPLE("#7C3AED", "Roxo Performance", 0xFF7C3AED, 0xFFFFFFFF),
-    CORAL("#F43F5E", "Rosa Coral", 0xFFF43F5E, 0xFFFFFFFF);
+    CORAL("#F43F5E", "Rosa Coral", 0xFFF43F5E, 0xFFFFFFFF),
+    LIME("#CCFF00", "Verde-Lima", 0xFFCCFF00, 0xFF142000);
 
     companion object {
         fun fromCode(hex: String?): AppAccent =
-            entries.firstOrNull { it.code.equals(hex, ignoreCase = true) } ?: LIME
+            entries.firstOrNull { it.code.equals(hex, ignoreCase = true) } ?: ORANGE
     }
 }
 
 data class UserProfilePrefs(
     val themeMode: String = "light", // "dark" or "light"
-    val accentHex: String = AppAccent.LIME.code,
+    val accentHex: String = AppAccent.ORANGE.code,
     val photoPath: String? = null,
     val sex: String = "Outro",
     val dietaryRestrictions: String = "Nenhuma",

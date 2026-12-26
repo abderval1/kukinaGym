@@ -105,6 +105,7 @@ import com.example.i18n.AppLanguage
 import com.example.i18n.AppStrings
 import com.example.ui.AppScreen
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun LeanCoachImage(
@@ -539,14 +540,18 @@ fun LanguagePickerDialog(
 fun AccountAuthDialog(
     strings: AppStrings,
     currentEmail: String?,
-    onGoogleSuccess: (email: String, name: String?) -> Unit,
-    onRegisterNormal: (email: String, name: String) -> Unit,
+    onGoogleSuccess: (email: String, name: String?, uid: String) -> Unit,
+    onRegisterNormal: (email: String, name: String) -> String?,
     onLogout: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf(currentEmail.orEmpty()) }
     var isRegisterMode by remember { mutableStateOf(true) }
+    var isGoogleLoading by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -579,17 +584,34 @@ fun AccountAuthDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = {
-                            val fallbackEmail = email.trim().ifBlank { "usuario@gmail.com" }
-                            onGoogleSuccess(fallbackEmail, name.ifBlank { null })
-                            onDismiss()
+                            if (isGoogleLoading) return@OutlinedButton
+                            isGoogleLoading = true
+                            errorMsg = null
+                            scope.launch {
+                                when (val res = com.example.auth.GoogleAuthHelper.signInWithGoogle(context)) {
+                                    is com.example.auth.GoogleAuthResult.Success -> {
+                                        isGoogleLoading = false
+                                        onGoogleSuccess(res.email, res.displayName, res.uid)
+                                        onDismiss()
+                                    }
+                                    is com.example.auth.GoogleAuthResult.Cancelled -> {
+                                        isGoogleLoading = false
+                                    }
+                                    is com.example.auth.GoogleAuthResult.Error -> {
+                                        isGoogleLoading = false
+                                        errorMsg = res.message
+                                    }
+                                }
+                            }
                         },
+                        enabled = !isGoogleLoading,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
                             .testTag("google_signin_button")
                     ) {
-                        Text(strings.signInGoogle, fontWeight = FontWeight.Bold)
+                        Text(if (isGoogleLoading) "A autenticar..." else strings.signInGoogle, fontWeight = FontWeight.Bold)
                     }
                     Text(
                         text = "ou com email",
@@ -600,7 +622,7 @@ fun AccountAuthDialog(
                     if (isRegisterMode) {
                         OutlinedTextField(
                             value = name,
-                            onValueChange = { name = it },
+                            onValueChange = { name = it; errorMsg = null },
                             label = { Text("Nome") },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
@@ -609,13 +631,20 @@ fun AccountAuthDialog(
                     }
                     OutlinedTextField(
                         value = email,
-                        onValueChange = { email = it },
+                        onValueChange = { email = it; errorMsg = null },
                         label = { Text("Email") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (errorMsg != null) {
+                        Text(
+                            text = errorMsg.orEmpty(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     TextButton(onClick = { isRegisterMode = !isRegisterMode }) {
                         Text(if (isRegisterMode) "Já tenho conta" else "Criar conta nova")
                     }
@@ -627,11 +656,11 @@ fun AccountAuthDialog(
                 Button(
                     onClick = {
                         if (email.contains("@")) {
-                            onRegisterNormal(email.trim(), name.trim())
-                            onDismiss()
+                            val err = onRegisterNormal(email.trim(), name.trim())
+                            if (err == null) onDismiss() else errorMsg = err
                         }
                     },
-                    enabled = email.contains("@"),
+                    enabled = email.contains("@") && !isGoogleLoading,
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(strings.continueBtn)

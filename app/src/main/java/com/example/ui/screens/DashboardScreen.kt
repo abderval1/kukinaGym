@@ -70,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.AccountType
 import com.example.data.PaywallMode
 import com.example.data.SubscriptionStatus
 import com.example.data.SubscriptionTier
@@ -111,6 +112,10 @@ fun DashboardScreen(viewModel: LeanCoachViewModel) {
     val unreadCount by viewModel.unreadNotificationCount.collectAsState()
     val offlineCached by viewModel.offlineWeekCached.collectAsState()
     val profile by viewModel.profilePrefs.collectAsState()
+    val isSystemAdmin by viewModel.isSystemAdmin.collectAsState()
+    val canOpenTrainerAdminPanel = isSystemAdmin ||
+        onboarding.accountType == AccountType.TRAINER ||
+        onboarding.accountType == AccountType.ADMIN
 
     val strings = remember(language) { Strings.forLanguage(language) }
 
@@ -160,15 +165,17 @@ fun DashboardScreen(viewModel: LeanCoachViewModel) {
                             Icon(Icons.Default.Notifications, contentDescription = "Notificações", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
-                    IconButton(
-                        onClick = { viewModel.navigateTo(AppScreen.ADMIN_DASHBOARD) },
-                        modifier = Modifier.testTag("open_admin_button")
-                    ) {
-                        Icon(
-                            Icons.Default.SupervisorAccount,
-                            contentDescription = strings.adminTitle,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    if (canOpenTrainerAdminPanel) {
+                        IconButton(
+                            onClick = { viewModel.navigateTo(AppScreen.ADMIN_DASHBOARD) },
+                            modifier = Modifier.testTag("open_admin_button")
+                        ) {
+                            Icon(
+                                Icons.Default.SupervisorAccount,
+                                contentDescription = strings.adminTitle,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     IconButton(
                         onClick = { showLanguageDialog = true },
@@ -259,13 +266,17 @@ fun DashboardScreen(viewModel: LeanCoachViewModel) {
                 val tierLabel = when (subscriptionTier) {
                     SubscriptionTier.TRAINER -> strings.planTrainer
                     SubscriptionTier.PRO -> strings.planPro
-                    SubscriptionTier.FREE -> "${strings.trialActive}: ${trialDays}d"
+                    SubscriptionTier.FREE -> when (subscriptionStatus) {
+                        SubscriptionStatus.TRIAL_ACTIVE -> "Teste ${trialDays}d • Assinar"
+                        SubscriptionStatus.FREE_LIMITED -> "Acesso limitado • Assinar"
+                        else -> "Assinar Pro"
+                    }
                 }
                 Surface(
-                    onClick = { viewModel.navigateTo(AppScreen.SUBSCRIPTION) },
+                    onClick = { viewModel.openPaywall(PaywallMode.MANAGE) },
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.8f),
-                    modifier = Modifier.minimumInteractiveComponentSize()
+                    modifier = Modifier.minimumInteractiveComponentSize().testTag("dashboard_subscription_pill")
                 ) {
                     Text(
                         text = tierLabel,
@@ -898,7 +909,7 @@ fun DashboardScreen(viewModel: LeanCoachViewModel) {
         AccountAuthDialog(
             strings = strings,
             currentEmail = userEmail,
-            onGoogleSuccess = { email, name -> viewModel.loginWithGoogleAccount(email, name) },
+            onGoogleSuccess = { email, name, uid -> viewModel.loginWithGoogleAccount(email, name, uid) },
             onRegisterNormal = { email, name -> viewModel.registerNormalAccount(email, name) },
             onLogout = { viewModel.logout() },
             onDismiss = { showAuthDialog = false }
@@ -935,7 +946,7 @@ fun DashboardScreen(viewModel: LeanCoachViewModel) {
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Economize 40% no plano anual ($129/ano) ou mantenha o mensal ($17.99/mês).",
+                            text = "Economize 40% no plano anual ($129.00 USD/ano) ou mantenha o mensal ($17.99 USD/mês).",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(10.dp)

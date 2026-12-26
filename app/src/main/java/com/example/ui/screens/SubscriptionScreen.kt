@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.AccountType
 import com.example.data.PaywallMode
 import com.example.data.SubscriptionStatus
 import com.example.data.SubscriptionTier
@@ -73,12 +76,28 @@ fun SubscriptionScreen(viewModel: LeanCoachViewModel) {
     val paywallMode by viewModel.paywallMode.collectAsState()
     val trialDays by viewModel.trialDaysRemaining.collectAsState()
     val onboarding by viewModel.onboardingState.collectAsState()
+    val stripeState by viewModel.stripeUiState.collectAsState()
+    val isSystemAdmin by viewModel.isSystemAdmin.collectAsState()
     val language by viewModel.language.collectAsState()
     val strings = remember(language) { Strings.forLanguage(language) }
 
+    val canSeeTrainerPlan = isSystemAdmin ||
+        onboarding.accountType == AccountType.TRAINER ||
+        onboarding.accountType == AccountType.ADMIN
     val isSubscribed = subscriptionTier != SubscriptionTier.FREE
-    var annualBilling by remember { mutableStateOf(true) } // Annual anchor pre-selected (-40%)
-    var selectedPlan by remember { mutableStateOf("pro") }
+    var annualBilling by remember { mutableStateOf(true) }
+    var selectedPlan by remember(canSeeTrainerPlan, onboarding.accountType) {
+        mutableStateOf(if (onboarding.accountType == AccountType.TRAINER && canSeeTrainerPlan) "trainer" else "pro")
+    }
+    val effectivePlan = if (canSeeTrainerPlan) selectedPlan else "pro"
+
+    LaunchedEffect(stripeState.launchUrl) {
+        val url = stripeState.launchUrl ?: return@LaunchedEffect
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
+        viewModel.consumeStripeLaunchUrl()
+    }
 
     BackHandler {
         if (paywallMode == PaywallMode.ENTRY_DAY0) viewModel.continueWithLimitedAccess()
@@ -135,7 +154,6 @@ fun SubscriptionScreen(viewModel: LeanCoachViewModel) {
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Headline tailored to lifecycle stage
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (paywallMode == PaywallMode.WINBACK_50) {
                     MinimalPill(
@@ -158,14 +176,13 @@ fun SubscriptionScreen(viewModel: LeanCoachViewModel) {
                 Text(
                     text = when (paywallMode) {
                         PaywallMode.EXPIRED_LOCK -> "Ative o Plano Pro para destravar a sua ficha de hoje, gráficos e modo offline."
-                        else -> "Pagamento seguro pela loja. Cancele quando quiser com 1 clique."
+                        else -> "Checkout seguro com encriptação. Cancele quando quiser."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            // Visual 3-Step Transparency Timeline (Essential for Day 0 trust)
             if (paywallMode == PaywallMode.ENTRY_DAY0 || (!isSubscribed && subscriptionStatus == SubscriptionStatus.TRIAL_ACTIVE)) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -176,8 +193,8 @@ fun SubscriptionScreen(viewModel: LeanCoachViewModel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         TimelineStep(
                             icon = Icons.Default.CheckCircle,
-                            title = "Hoje: Acesso total liberado",
-                            subtitle = "R$ 0,00 / € 0,00 / Kz 0,00 • Treinos, gráficos e offline.",
+                            title = if (paywallMode == PaywallMode.ENTRY_DAY0) "Hoje: Acesso total libertado" else "Teste grátis ativo ($trialDays dias restantes)",
+                            subtitle = if (paywallMode == PaywallMode.ENTRY_DAY0) "$0.00 USD • Treinos, gráficos e modo offline." else "Podes pagar já para ativar a assinatura ou aguardar o fim dos 7 dias.",
                             highlight = true
                         )
                         TimelineStep(
@@ -189,14 +206,13 @@ fun SubscriptionScreen(viewModel: LeanCoachViewModel) {
                         TimelineStep(
                             icon = Icons.Default.Star,
                             title = "Dia 7: Início da assinatura",
-                            subtitle = "Cobrança só no 8.º dia. Cancele na Play Store com 1 clique.",
+                            subtitle = "Cobrança só após o teste, a menos que escolhas pagar já.",
                             highlight = false
                         )
                     }
                 }
             }
 
-            // Loss-aversion list (Day 6 or Expired Lock)
             if (paywallMode == PaywallMode.DAY6_LOSS_AVERSION || paywallMode == PaywallMode.EXPIRED_LOCK) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
@@ -217,7 +233,33 @@ fun SubscriptionScreen(viewModel: LeanCoachViewModel) {
                 }
             }
 
-            // Current active status + cancel recurring button
+            if (stripeState.statusMessage != null) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stripeState.statusMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        if (stripeState.pendingSessionId != null) {
+                            OutlinedButton(
+                                onClick = { viewModel.verifyPendingStripeSession() },
+                                enabled = !stripeState.isLoading,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("verify_stripe_session_button")
+                            ) {
+                                Text("Já paguei — Verificar agora", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
             if (isSubscribed) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -241,7 +283,6 @@ fun SubscriptionScreen(viewModel: LeanCoachViewModel) {
                     }
                 }
             } else {
-                // Anchor toggle: Annual (-40%) vs Monthly
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
                         onClick = { annualBilling = true },
@@ -279,16 +320,16 @@ fun SubscriptionScreen(viewModel: LeanCoachViewModel) {
 
                 val proPrice = when {
                     paywallMode == PaywallMode.WINBACK_50 && !annualBilling -> "$8.99"
-                    annualBilling -> "$129"
+                    annualBilling -> "$129.00"
                     else -> "$17.99"
                 }
 
                 PlanCard(
                     title = "Kukina Gym ${strings.planPro}",
                     price = proPrice,
-                    period = if (annualBilling) "/ano" else "/mês",
+                    period = if (annualBilling) "/ano (USD)" else "/mês (USD)",
                     badge = if (annualBilling) "Economize 40%" else "Flexível",
-                    selected = selectedPlan == "pro",
+                    selected = effectivePlan == "pro",
                     features = listOf(
                         "Treinos adaptativos e periodização 12 semanas",
                         "Gráficos de volume, PRs e macros/água",
@@ -297,58 +338,95 @@ fun SubscriptionScreen(viewModel: LeanCoachViewModel) {
                     onClick = { selectedPlan = "pro" }
                 )
 
-                PlanCard(
-                    title = strings.planTrainer,
-                    price = "$59.00",
-                    period = "/mês",
-                    badge = "Profissional",
-                    selected = selectedPlan == "trainer",
-                    features = listOf(
-                        "Gestão completa de alunos com códigos",
-                        "Construtor de fichas, templates e anamnese",
-                        "Notificações em tempo real e financeiro"
-                    ),
-                    onClick = { selectedPlan = "trainer" }
-                )
-
-                Button(
-                    onClick = {
-                        if (paywallMode == PaywallMode.ENTRY_DAY0) {
-                            viewModel.startSevenDayTrial(annualBilling)
-                        } else {
-                            val checkoutUrl = when {
-                                selectedPlan == "trainer" -> "https://checkout.stripe.com/c/pay/trainer_edition_59"
-                                annualBilling -> "https://checkout.stripe.com/c/pay/leancoach_pro_annual_129"
-                                else -> "https://checkout.stripe.com/c/pay/leancoach_pro_17"
-                            }
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checkoutUrl))) }
-                            viewModel.confirmSecureCheckout(selectedPlan)
-                        }
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .testTag("secure_checkout_button")
-                ) {
-                    Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    val ctaLabel = when (paywallMode) {
-                        PaywallMode.ENTRY_DAY0 -> "Começar meus 7 dias grátis"
-                        PaywallMode.DAY6_LOSS_AVERSION -> "Manter meu acesso Pro"
-                        PaywallMode.WINBACK_50 -> "Ativar oferta de 50% OFF"
-                        else -> "${strings.securePayment} • ${if (selectedPlan == "trainer") "$59/mês" else proPrice}"
-                    }
-                    Text(ctaLabel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                if (canSeeTrainerPlan) {
+                    PlanCard(
+                        title = strings.planTrainer,
+                        price = "$39.99",
+                        period = "/mês (USD)",
+                        badge = "Profissional",
+                        selected = effectivePlan == "trainer",
+                        features = listOf(
+                            "Gestão completa de alunos com códigos",
+                            "Construtor de fichas, templates e anamnese",
+                            "Notificações em tempo real e financeiro"
+                        ),
+                        onClick = { selectedPlan = "trainer" }
+                    )
                 }
 
+                val selectedPriceLabel = if (effectivePlan == "trainer") "$39.99 USD/mês" else "$proPrice USD"
+
                 if (paywallMode == PaywallMode.ENTRY_DAY0) {
+                    Button(
+                        onClick = { viewModel.startSevenDayTrial(annualBilling) },
+                        enabled = !stripeState.isLoading,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .testTag("start_trial_button")
+                    ) {
+                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Começar meus 7 dias grátis", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    }
+
+                    OutlinedButton(
+                        onClick = { viewModel.initiateStripeCheckout(effectivePlan, annualBilling) },
+                        enabled = !stripeState.isLoading,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("secure_checkout_button")
+                    ) {
+                        if (stripeState.isLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("A gerar link da Stripe...", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        } else {
+                            Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Pagar e assinar agora • $selectedPriceLabel", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
                     Text(
-                        text = "Restam $trialDays dias de garantia total. Podes continuar com acesso limitado no topo do ecrã.",
+                        text = "Podes iniciar os 7 dias grátis ou pagar já via Stripe. Continua com acesso limitado no topo do ecrã se preferires.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                } else {
+                    Button(
+                        onClick = { viewModel.initiateStripeCheckout(effectivePlan, annualBilling) },
+                        enabled = !stripeState.isLoading,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .testTag("secure_checkout_button")
+                    ) {
+                        if (stripeState.isLoading) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("A gerar link da Stripe...", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        } else {
+                            Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            val ctaLabel = when (paywallMode) {
+                                PaywallMode.DAY6_LOSS_AVERSION -> "Pagar e manter meu acesso • $selectedPriceLabel"
+                                PaywallMode.WINBACK_50 -> "Ativar oferta de 50% OFF • $selectedPriceLabel"
+                                else -> "Pagar agora com Stripe • $selectedPriceLabel"
+                            }
+                            Text(ctaLabel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
             OutlinedButton(

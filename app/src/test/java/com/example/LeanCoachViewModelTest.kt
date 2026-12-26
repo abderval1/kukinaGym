@@ -1,15 +1,19 @@
 package com.example
 
 import android.app.Application
+import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.AccountType
+import com.example.data.AppAccent
 import com.example.data.BmiResult
 import com.example.data.EquipmentLocation
 import com.example.data.ExerciseCatalog
 import com.example.data.OnboardingState
 import com.example.data.PaymentStatus
+import com.example.data.PaywallMode
 import com.example.data.RevenueModel
+import com.example.data.SubscriptionStatus
 import com.example.data.SubscriptionTier
-import com.example.data.TrainerAccountStatus
 import com.example.data.TrainingGoal
 import com.example.data.TrainingMethod
 import com.example.i18n.AppLanguage
@@ -19,6 +23,7 @@ import com.example.ui.LeanCoachViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -50,6 +55,21 @@ class LeanCoachViewModelTest {
     }
 
     @Test
+    fun cleanProductionStartup_hasZeroMockData_andNonGreenDefaultAccent() {
+        val vm = LeanCoachViewModel(app)
+        assertEquals(AppAccent.ORANGE.code, vm.profilePrefs.value.accentHex)
+        assertTrue(vm.clients.value.isEmpty())
+        assertTrue(vm.trainers.value.isEmpty())
+        assertTrue(vm.officialPrograms.value.isEmpty())
+        assertTrue(vm.billingTransactions.value.isEmpty())
+        assertTrue(vm.workoutHistory.value.isEmpty())
+        assertTrue(vm.checkIns.value.isEmpty())
+        assertEquals(0, vm.funnelSnapshot.value.onboardingCompleted)
+        assertEquals(0, vm.funnelSnapshot.value.trialStarted)
+        assertEquals(0, vm.funnelSnapshot.value.firstWorkoutCompleted)
+    }
+
+    @Test
     fun bmiAndExerciseCatalog_workAccurately() {
         val bmi = BmiResult.calculate(70f, 175)
         assertEquals(22.86f, bmi.value, 0.1f)
@@ -78,8 +98,11 @@ class LeanCoachViewModelTest {
     }
 
     @Test
-    fun trainerBuilderPaymentStatusAndAdminControls_workCorrectly() {
+    fun trainerBuilderRealClientAndAdminControls_workWithoutSeeds() {
         val vm = LeanCoachViewModel(app)
+        assertTrue(vm.clients.value.isEmpty())
+
+        vm.addClient("Sofia Martins", "Hipertrofia", 63f, 67f, "Pro ($17.99)")
         val firstClient = vm.clients.value.first()
         vm.updateClientPaymentStatus(firstClient.id, PaymentStatus.OVERDUE)
         assertEquals(PaymentStatus.OVERDUE, vm.clients.value.first().paymentStatus)
@@ -90,10 +113,6 @@ class LeanCoachViewModelTest {
             restSeconds = 90, suggestedWeightKg = 60f, customVideoUri = null, applyToToday = true
         )
         assertEquals("Força Superior", vm.workouts.value.first().title)
-
-        val trainerId = vm.trainers.value.first().id
-        vm.setTrainerStatus(trainerId, TrainerAccountStatus.SUSPENDED)
-        assertEquals(TrainerAccountStatus.SUSPENDED, vm.trainers.value.first().status)
 
         vm.updatePlanLimits(5, 80, true, RevenueModel.B2B2C)
         assertEquals(5, vm.planLimits.value.freeTrainerMaxStudents)
@@ -111,28 +130,36 @@ class LeanCoachViewModelTest {
         vm.navigateTo(AppScreen.DASHBOARD)
         assertEquals(AppScreen.AUTH_GATE, vm.currentScreen.value)
 
-        vm.registerNormalAccount("sofia@example.com", "Sofia")
+        assertNull(vm.registerNormalAccount("sofia@example.com", "Sofia", "senha123"))
         assertEquals(AppScreen.ONBOARDING, vm.currentScreen.value)
+
+        // Duplicate registration must be rejected
+        assertNotNull(vm.registerNormalAccount("sofia@example.com", "Sofia 2", "senha123"))
 
         vm.updateOnboarding { it.copy(userName = "Sofia", daysPerWeek = 3) }
         vm.completeOnboardingAndBuildPlan()
         assertEquals(AppScreen.SUBSCRIPTION, vm.currentScreen.value)
-        assertEquals(com.example.data.PaywallMode.ENTRY_DAY0, vm.paywallMode.value)
+        assertEquals(PaywallMode.ENTRY_DAY0, vm.paywallMode.value)
 
         vm.startSevenDayTrial(annual = true)
         assertEquals(AppScreen.DASHBOARD, vm.currentScreen.value)
-        assertEquals(com.example.data.SubscriptionStatus.TRIAL_ACTIVE, vm.subscriptionStatus.value)
+        assertEquals(SubscriptionStatus.TRIAL_ACTIVE, vm.subscriptionStatus.value)
 
-        vm.addClient("Inês Rocha", "Perder barriga", 65.5f, 60.0f, "Treinador ($59)")
+        vm.addClient("Inês Rocha", "Perder barriga", 65.5f, 60.0f, "Treinador ($39.99)")
         val added = vm.clients.value.first()
         assertNotNull(added.studentCode)
         vm.updateClientNote(added.id, "Excelente evolução!", 59.5f)
         assertEquals(59.5f, vm.clients.value.first().targetWeight, 0.01f)
 
+        // Stripe cancel deep link must never unlock subscription
+        vm.handleStripeReturnUri(Uri.parse("kukinagym://stripe-return?status=cancel&plan=trainer"))
+        assertFalse(vm.isSubscribed)
+
         vm.confirmSecureCheckout("trainer")
         assertTrue(vm.isSubscribed)
         assertEquals(SubscriptionTier.TRAINER, vm.subscriptionTier.value)
-        assertEquals(com.example.data.SubscriptionStatus.PRO_ACTIVE, vm.subscriptionStatus.value)
+        assertEquals(SubscriptionStatus.PRO_ACTIVE, vm.subscriptionStatus.value)
+        assertEquals(39.99, vm.billingTransactions.value.first().amountUsd, 0.01)
 
         vm.cancelSubscription()
         assertFalse(vm.isSubscribed)
@@ -142,11 +169,12 @@ class LeanCoachViewModelTest {
     @Test
     fun trialLifecycleFunnel_progressesAcrossDays0To10() {
         val vm = LeanCoachViewModel(app)
+        assertNull(vm.registerNormalAccount("funil@example.com", "Funil", "senha123"))
         vm.completeOnboardingAndBuildPlan()
         assertTrue(vm.funnelSnapshot.value.onboardingCompleted >= 1)
 
         vm.continueWithLimitedAccess()
-        assertEquals(com.example.data.SubscriptionStatus.FREE_LIMITED, vm.subscriptionStatus.value)
+        assertEquals(SubscriptionStatus.FREE_LIMITED, vm.subscriptionStatus.value)
         assertTrue(vm.funnelSnapshot.value.limitedAccessSelected >= 1)
 
         vm.setSimulatedTrialDay(5)
@@ -159,7 +187,7 @@ class LeanCoachViewModelTest {
         assertFalse(vm.showDay6Modal.value)
 
         vm.setSimulatedTrialDay(8)
-        assertEquals(com.example.data.SubscriptionStatus.FREE_EXPIRED, vm.subscriptionStatus.value)
+        assertEquals(SubscriptionStatus.FREE_EXPIRED, vm.subscriptionStatus.value)
         assertFalse(vm.canAccessProFeature())
 
         vm.setSimulatedTrialDay(10)
@@ -179,9 +207,11 @@ class LeanCoachViewModelTest {
 
         vm.loginWithGoogleAccount("outro@gmail.com", "Outro")
         assertFalse(vm.isSystemAdmin.value)
+        assertTrue(vm.clients.value.isEmpty())
 
         vm.loginWithGoogleAccount("gugurai923@gmail.com", "Admin")
         assertTrue(vm.isSystemAdmin.value)
+        assertTrue(vm.clients.value.isEmpty())
 
         vm.logout()
         assertFalse(vm.isSystemAdmin.value)
@@ -190,11 +220,12 @@ class LeanCoachViewModelTest {
     @Test
     fun profileThemeHabitsReminderAndDelete_workCorrectly() {
         val vm = LeanCoachViewModel(app)
+        assertEquals(AppAccent.ORANGE.code, vm.profilePrefs.value.accentHex)
         vm.setThemeMode("dark")
         assertEquals("dark", vm.profilePrefs.value.themeMode)
 
-        vm.setAccentColor(com.example.data.AppAccent.ORANGE)
-        assertEquals(com.example.data.AppAccent.ORANGE.code, vm.profilePrefs.value.accentHex)
+        vm.setAccentColor(AppAccent.BLUE)
+        assertEquals(AppAccent.BLUE.code, vm.profilePrefs.value.accentHex)
 
         assertFalse(vm.profilePrefs.value.dailyWorkoutDone)
         vm.toggleDailyHabit("workout")
@@ -207,6 +238,7 @@ class LeanCoachViewModelTest {
         vm.toggleDailyHabit("water")
         assertTrue(vm.profilePrefs.value.dailyWaterDone)
 
+        vm.addClient("Pedro Leal", "Força", 80f, 82f, "Pro ($17.99)")
         val client = vm.clients.value.first()
         vm.sendTrainerCustomReminder(client, "Bora treinar hoje!")
         assertTrue(vm.planBannerMessage.value?.contains(client.name) == true)
@@ -218,6 +250,7 @@ class LeanCoachViewModelTest {
         assertFalse(vm.isLoggedIn.value)
         assertEquals(AppScreen.AUTH_GATE, vm.currentScreen.value)
         assertEquals("light", vm.profilePrefs.value.themeMode)
+        assertEquals(AppAccent.ORANGE.code, vm.profilePrefs.value.accentHex)
     }
 
     @Test
@@ -245,10 +278,13 @@ class LeanCoachViewModelTest {
         val staleVm = LeanCoachViewModel(app)
         assertFalse(staleVm.isLoggedIn.value)
         assertEquals(AppScreen.AUTH_GATE, staleVm.currentScreen.value)
-        assertEquals(null, staleVm.userEmail.value)
+        assertNull(staleVm.userEmail.value)
 
-        staleVm.registerNormalAccount("novo@example.com", "Novo")
+        assertNull(staleVm.registerNormalAccount("novo@example.com", "Novo", "senha123"))
         assertTrue(staleVm.isLoggedIn.value)
+        assertEquals(AppScreen.ONBOARDING, staleVm.currentScreen.value)
+        staleVm.completeOnboardingAndBuildPlan()
+        staleVm.startSevenDayTrial(annual = true)
 
         val persistedVm = LeanCoachViewModel(app)
         assertTrue(persistedVm.isLoggedIn.value)
@@ -281,11 +317,11 @@ class LeanCoachViewModelTest {
 
         // Valid reviewer credentials unlock all features + Trainer + System Admin
         val okErr = vm.loginWithEmailPassword("usuario@email.com", "usuario123")
-        assertEquals(null, okErr)
+        assertNull(okErr)
         assertTrue(vm.isLoggedIn.value)
         assertTrue(vm.isSystemAdmin.value)
         assertEquals(SubscriptionTier.TRAINER, vm.subscriptionTier.value)
-        assertEquals(com.example.data.SubscriptionStatus.PRO_ACTIVE, vm.subscriptionStatus.value)
+        assertEquals(SubscriptionStatus.PRO_ACTIVE, vm.subscriptionStatus.value)
         assertEquals(AppScreen.DASHBOARD, vm.currentScreen.value)
 
         // Persists across relaunch until logout
@@ -299,10 +335,40 @@ class LeanCoachViewModelTest {
         assertEquals(AppScreen.AUTH_GATE, relaunched.currentScreen.value)
 
         // Normal account registration + password login
-        relaunched.registerNormalAccount("cliente@example.com", "Cliente", "segredo123")
+        assertNull(relaunched.registerNormalAccount("cliente@example.com", "Cliente", "segredo123"))
         relaunched.logout()
         assertNotNull(relaunched.loginWithEmailPassword("cliente@example.com", "errada"))
-        assertEquals(null, relaunched.loginWithEmailPassword("cliente@example.com", "segredo123"))
+        assertNull(relaunched.loginWithEmailPassword("cliente@example.com", "segredo123"))
         assertFalse(relaunched.isSystemAdmin.value)
+    }
+
+    @Test
+    fun studentRoleIsolation_andEarlyPaymentDuringTrial_workCorrectly() {
+        val vm = LeanCoachViewModel(app)
+        assertNull(vm.registerNormalAccount("trainer@example.com", "Treinador", "senha123"))
+        vm.updateOnboarding { it.copy(accountType = AccountType.TRAINER) }
+        vm.completeOnboardingAndBuildPlan()
+        vm.startSevenDayTrial(annual = false)
+        assertEquals(AppScreen.ADMIN_DASHBOARD, vm.currentScreen.value)
+        vm.logout()
+
+        // New student login must NOT inherit trainer accountType or access ADMIN_DASHBOARD
+        assertNull(vm.registerNormalAccount("aluno@example.com", "Aluno", "senha123"))
+        assertEquals(AccountType.STUDENT, vm.onboardingState.value.accountType)
+        vm.updateOnboarding { it.copy(accountType = AccountType.STUDENT) }
+        vm.completeOnboardingAndBuildPlan()
+        assertEquals(PaywallMode.ENTRY_DAY0, vm.paywallMode.value)
+
+        // Starting 7-day trial must switch paywallMode to MANAGE so user can pay anytime before day 7
+        vm.startSevenDayTrial(annual = true)
+        assertEquals(AppScreen.DASHBOARD, vm.currentScreen.value)
+        assertEquals(PaywallMode.MANAGE, vm.paywallMode.value)
+
+        vm.navigateTo(AppScreen.ADMIN_DASHBOARD)
+        assertEquals(AppScreen.DASHBOARD, vm.currentScreen.value)
+
+        vm.openPaywall(PaywallMode.MANAGE)
+        assertEquals(AppScreen.SUBSCRIPTION, vm.currentScreen.value)
+        assertEquals(PaywallMode.MANAGE, vm.paywallMode.value)
     }
 }

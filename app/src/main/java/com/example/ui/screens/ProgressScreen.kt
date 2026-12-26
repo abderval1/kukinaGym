@@ -246,6 +246,12 @@ fun ProgressScreen(viewModel: LeanCoachViewModel) {
                                     drawCircle(if (idx == pts.lastIndex) secondaryColor else primaryColor, radius = if (idx == pts.lastIndex) 6f else 4f, center = p)
                                 }
                             }
+                        } else {
+                            Text(
+                                text = "Regista o teu primeiro check-in diário para acompanhar o gráfico de evolução.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -267,7 +273,7 @@ fun ProgressScreen(viewModel: LeanCoachViewModel) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     for (day in 0 until 7) {
                                         val index = week * 7 + day
-                                        val isCompleted = index < activeCount || index in listOf(0, 2, 4, 7) && workoutHistory.size >= 2
+                                        val isCompleted = index < activeCount
                                         Box(
                                             modifier = Modifier
                                                 .size(30.dp)

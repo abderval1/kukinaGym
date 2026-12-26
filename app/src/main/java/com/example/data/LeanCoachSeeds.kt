@@ -21,21 +21,21 @@ object LeanCoachSeeds {
             currentWeight = 78.0f, targetWeight = 84f, adherencePercent = 76, streakDays = 2,
             planType = "Pro ($17.99)", lastCheckInDate = "Há 4 dias",
             trainerNotes = "Verificar execução no supino e mobilidade do ombro.",
-            paymentStatus = PaymentStatus.PENDING, daysSinceLastWorkout = 4, planExpiresLabel = "28 Dez 2026", monthlyFeeUsd = 59.0
+            paymentStatus = PaymentStatus.PENDING, daysSinceLastWorkout = 4, planExpiresLabel = "28 Dez 2026", monthlyFeeUsd = 39.99
         ),
         ClientProfile(
             id = "3", name = "Beatriz Costa", studentCode = "ALU-5520", goal = "Condicionamento",
             currentWeight = 61.2f, targetWeight = 59f, adherencePercent = 64, streakDays = 0,
-            planType = "Treinador ($59)", lastCheckInDate = "Há 6 dias",
+            planType = "Treinador ($39.99)", lastCheckInDate = "Há 6 dias",
             trainerNotes = "Enviar lembrete de reativação e rever mensalidade.",
-            paymentStatus = PaymentStatus.OVERDUE, daysSinceLastWorkout = 6, planExpiresLabel = "20 Dez 2026", monthlyFeeUsd = 59.0
+            paymentStatus = PaymentStatus.OVERDUE, daysSinceLastWorkout = 6, planExpiresLabel = "20 Dez 2026", monthlyFeeUsd = 39.99
         )
     )
 
     fun defaultBilling(): List<BillingTransaction> = listOf(
         BillingTransaction("tx_1", "Ana Silva", "Pro Mensal", 17.99, "24 Dez 2026", "Pago"),
         BillingTransaction("tx_2", "Carlos Mendes", "Pro Mensal", 17.99, "23 Dez 2026", "Pendente"),
-        BillingTransaction("tx_3", "Beatriz Costa", "Personal Trainer", 59.00, "20 Dez 2026", "Atrasado")
+        BillingTransaction("tx_3", "Beatriz Costa", "Personal Trainer", 39.99, "20 Dez 2026", "Atrasado")
     )
 
     fun defaultTrainers(): List<TrainerAccountSummary> = listOf(

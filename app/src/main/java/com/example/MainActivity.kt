@@ -2,21 +2,20 @@ package com.example
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.example.ui.LeanCoachAppRoot
-import com.example.ui.theme.LeanCoachTheme
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
+import kotlinx.coroutines.flow.MutableStateFlow
 
 private const val TAG = "AppCheckInit"
 private const val DEBUG_TOKEN_EXTRA = "FIREBASE_APPCHECK_DEBUG_TOKEN"
@@ -72,13 +71,26 @@ fun configureAppCheck(context: Context, intent: Intent?) {
 }
 
 class MainActivity : ComponentActivity() {
+    private val deepLinkUri = MutableStateFlow<Uri?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureAppCheck(this, intent)
+        deepLinkUri.value = intent?.data
         enableEdgeToEdge()
 
         setContent {
-            LeanCoachAppRoot()
+            val pendingUri by deepLinkUri.collectAsState()
+            LeanCoachAppRoot(
+                pendingDeepLinkUri = pendingUri,
+                onDeepLinkConsumed = { deepLinkUri.value = null }
+            )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        deepLinkUri.value = intent.data
     }
 }

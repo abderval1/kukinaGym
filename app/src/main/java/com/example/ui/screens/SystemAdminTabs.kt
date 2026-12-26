@@ -74,7 +74,10 @@ fun SystemAdminContent(
     when (selectedTab) {
         // 0: Métricas SaaS + Funil de Conversão + Planos/Limites
         0 -> {
-            val mrr = transactions.sumOf { it.amountUsd } + trainers.count { it.status == TrainerAccountStatus.ACTIVE } * 59.0
+            val mrr = transactions.sumOf { it.amountUsd } + trainers.count { it.status == TrainerAccountStatus.ACTIVE } * 39.99
+            val conversionRate = if (funnel.onboardingCompleted > 0) {
+                (funnel.subscriptionConverted * 100) / funnel.onboardingCompleted
+            } else 0
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -83,13 +86,13 @@ fun SystemAdminContent(
                     Text("Métricas SaaS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        AdminStatTile("DAU / MAU", "${clients.size + 42} / ${clients.size + 186}", Modifier.weight(1f))
+                        AdminStatTile("Alunos / Registos", "${clients.size} / ${funnel.onboardingCompleted}", Modifier.weight(1f))
                         AdminStatTile("MRR", "$${String.format("%.0f", mrr)}", Modifier.weight(1f))
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         AdminStatTile("Trainers", "${trainers.size} ativos", Modifier.weight(1f))
-                        AdminStatTile("Retenção", "87.4%", Modifier.weight(1f))
+                        AdminStatTile("Conversão", "$conversionRate%", Modifier.weight(1f))
                     }
                 }
                 item {
@@ -170,6 +173,11 @@ fun SystemAdminContent(
                         FilledTonalButton(onClick = { showAddCouponDialog = true }) { Text("+ Cupão") }
                     }
                 }
+                if (coupons.isEmpty()) {
+                    item {
+                        Text("Sem cupões criados. Toca em + Cupão para criar o primeiro.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 items(coupons, key = { it.id }) { coupon ->
                     Surface(
                         shape = RoundedCornerShape(14.dp),
@@ -197,6 +205,11 @@ fun SystemAdminContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item { Text("Contas de Personal Trainers", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                if (trainers.isEmpty()) {
+                    item {
+                        Text("Ainda não existem Personal Trainers registados.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 items(trainers, key = { it.id }) { trainer ->
                     Surface(
                         shape = RoundedCornerShape(16.dp),
@@ -239,6 +252,11 @@ fun SystemAdminContent(
                         FilledTonalButton(onClick = { showAddProgramDialog = true }) { Text("+ Programa") }
                     }
                 }
+                if (officialPrograms.isEmpty()) {
+                    item {
+                        Text("Sem programas oficiais publicados. Toca em + Programa para adicionar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 items(officialPrograms, key = { it.id }) { prog ->
                     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                         Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -259,6 +277,11 @@ fun SystemAdminContent(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Exercício")
                         }
+                    }
+                }
+                if (officialExercises.isEmpty()) {
+                    item {
+                        Text("Sem exercícios oficiais personalizados.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 items(officialExercises, key = { it.id }) { ex ->
@@ -296,6 +319,11 @@ fun SystemAdminContent(
                     }
                 }
                 item { Text("Tickets de Suporte", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
+                if (tickets.isEmpty()) {
+                    item {
+                        Text("Sem tickets de suporte abertos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 items(tickets, key = { it.id }) { ticket ->
                     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -315,6 +343,11 @@ fun SystemAdminContent(
                     }
                 }
                 item { Text("Registo Completo de Atividades", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
+                if (activityLogs.isEmpty()) {
+                    item {
+                        Text("Sem atividade registada ainda.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 items(activityLogs.take(25), key = { it.id }) { log ->
                     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.AccountType
 import com.example.ui.AppScreen
 import com.example.ui.LeanCoachViewModel
 import com.example.ui.components.MinimalPill
@@ -66,6 +67,11 @@ import com.example.util.NotificationHelper
 fun NotificationsScreen(viewModel: LeanCoachViewModel) {
     val context = LocalContext.current
     val notifications by viewModel.notifications.collectAsState()
+    val onboarding by viewModel.onboardingState.collectAsState()
+    val isSystemAdmin by viewModel.isSystemAdmin.collectAsState()
+    val canSeeTrainer = isSystemAdmin ||
+        onboarding.accountType == AccountType.TRAINER ||
+        onboarding.accountType == AccountType.ADMIN
     var roleFilter by remember { mutableStateOf("ALL") }
     var hasPermission by remember { mutableStateOf(NotificationHelper.hasPermission(context)) }
 
@@ -78,9 +84,19 @@ fun NotificationsScreen(viewModel: LeanCoachViewModel) {
         }
     }
 
-    val filtered = remember(notifications, roleFilter) {
-        if (roleFilter == "ALL") notifications
-        else notifications.filter { it.recipientRole == roleFilter || it.recipientRole == "ALL" }
+    val roleVisibleNotifications = remember(notifications, canSeeTrainer, isSystemAdmin) {
+        notifications.filter { item ->
+            when (item.recipientRole) {
+                "ADMIN" -> isSystemAdmin
+                "TRAINER" -> canSeeTrainer
+                else -> true
+            }
+        }
+    }
+
+    val filtered = remember(roleVisibleNotifications, roleFilter) {
+        if (roleFilter == "ALL") roleVisibleNotifications
+        else roleVisibleNotifications.filter { it.recipientRole == roleFilter || it.recipientRole == "ALL" }
     }
 
     BackHandler { viewModel.navigateTo(AppScreen.DASHBOARD) }
@@ -139,29 +155,37 @@ fun NotificationsScreen(viewModel: LeanCoachViewModel) {
                 }
             }
 
-            // Role filter chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf("ALL" to "Todas", "STUDENT" to "Aluno", "TRAINER" to "Personal", "ADMIN" to "Admin").forEach { (key, label) ->
-                    val selected = roleFilter == key
-                    Surface(
-                        onClick = { roleFilter = key },
-                        shape = CircleShape,
-                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
-                        )
+            // Role filter chips (hidden for solo students so Personal Trainer / Admin filters never appear)
+            if (canSeeTrainer) {
+                val filterChips = buildList {
+                    add("ALL" to "Todas")
+                    add("STUDENT" to "Aluno")
+                    add("TRAINER" to "Personal")
+                    if (isSystemAdmin) add("ADMIN" to "Admin")
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    filterChips.forEach { (key, label) ->
+                        val selected = roleFilter == key
+                        Surface(
+                            onClick = { roleFilter = key },
+                            shape = CircleShape,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                            )
+                        }
                     }
                 }
             }

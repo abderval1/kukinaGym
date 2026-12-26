@@ -166,6 +166,58 @@ data class OfficialExerciseEntity(
     val cues: String
 )
 
+@Entity(tableName = "clients")
+data class ClientEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val studentCode: String,
+    val goal: String,
+    val currentWeight: Float,
+    val targetWeight: Float,
+    val adherencePercent: Int,
+    val streakDays: Int,
+    val planType: String,
+    val lastCheckInDate: String,
+    val trainerNotes: String,
+    val paymentStatus: String,
+    val daysSinceLastWorkout: Int,
+    val planExpiresLabel: String,
+    val monthlyFeeUsd: Double,
+    val timestampMs: Long
+)
+
+@Entity(tableName = "trainers")
+data class TrainerEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val trainerCode: String,
+    val activeStudents: Int,
+    val planLabel: String,
+    val credentialCode: String,
+    val status: String
+)
+
+@Entity(tableName = "official_programs")
+data class OfficialProgramEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val goalLabel: String,
+    val weeks: Int,
+    val daysPerWeek: Int,
+    val timestampMs: Long
+)
+
+@Entity(tableName = "billing_transactions")
+data class BillingTransactionEntity(
+    @PrimaryKey val id: String,
+    val customerName: String,
+    val planName: String,
+    val amountUsd: Double,
+    val dateLabel: String,
+    val status: String,
+    val timestampMs: Long
+)
+
 @Dao
 interface LeanCoachDao {
     @Insert
@@ -292,6 +344,55 @@ interface LeanCoachDao {
     @Query("SELECT COUNT(*) FROM official_exercises")
     suspend fun countOfficialExercises(): Int
 
+    // Clients
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertClient(client: ClientEntity)
+
+    @Query("SELECT * FROM clients ORDER BY timestampMs DESC")
+    fun observeClients(): Flow<List<ClientEntity>>
+
+    @Query("UPDATE clients SET paymentStatus = :status WHERE id = :id")
+    suspend fun updateClientPaymentStatus(id: String, status: String)
+
+    @Query("UPDATE clients SET trainerNotes = :note, targetWeight = :targetWeight WHERE id = :id")
+    suspend fun updateClientNote(id: String, note: String, targetWeight: Float)
+
+    @Query("SELECT COUNT(*) FROM clients")
+    suspend fun countClients(): Int
+
+    // Trainers
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTrainer(trainer: TrainerEntity)
+
+    @Query("SELECT * FROM trainers ORDER BY name ASC")
+    fun observeTrainers(): Flow<List<TrainerEntity>>
+
+    @Query("UPDATE trainers SET status = :status WHERE id = :id")
+    suspend fun updateTrainerStatus(id: String, status: String)
+
+    @Query("SELECT COUNT(*) FROM trainers")
+    suspend fun countTrainers(): Int
+
+    // Official Programs
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOfficialProgram(program: OfficialProgramEntity)
+
+    @Query("SELECT * FROM official_programs ORDER BY timestampMs DESC")
+    fun observeOfficialPrograms(): Flow<List<OfficialProgramEntity>>
+
+    @Query("SELECT COUNT(*) FROM official_programs")
+    suspend fun countOfficialPrograms(): Int
+
+    // Billing Transactions
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertBillingTransaction(tx: BillingTransactionEntity)
+
+    @Query("SELECT * FROM billing_transactions ORDER BY timestampMs DESC")
+    fun observeBillingTransactions(): Flow<List<BillingTransactionEntity>>
+
+    @Query("SELECT COUNT(*) FROM billing_transactions")
+    suspend fun countBillingTransactions(): Int
+
     @Query("SELECT COUNT(*) FROM workout_history")
     suspend fun countWorkouts(): Int
 
@@ -313,9 +414,13 @@ interface LeanCoachDao {
         AnamnesisEntity::class,
         SupportTicketEntity::class,
         CouponEntity::class,
-        OfficialExerciseEntity::class
+        OfficialExerciseEntity::class,
+        ClientEntity::class,
+        TrainerEntity::class,
+        OfficialProgramEntity::class,
+        BillingTransactionEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class LeanCoachDatabase : RoomDatabase() {

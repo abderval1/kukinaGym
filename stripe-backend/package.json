@@ -1,0 +1,13 @@
+{
+  "name": "kukinagym-stripe-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Automatic Stripe Checkout Session generator and verifier for Kukina Gym Android app",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "stripe": "^17.7.0"
+  }
+}

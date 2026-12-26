@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,12 +42,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,15 +58,20 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.auth.GoogleAuthHelper
+import com.example.auth.GoogleAuthResult
 import com.example.i18n.Strings
 import com.example.ui.LeanCoachViewModel
 import com.example.ui.components.LanguagePickerDialog
 import com.example.ui.components.LeanCoachImage
 import com.example.ui.components.PrivacyPolicyDialog
 import com.example.ui.components.TermsOfUseDialog
+import kotlinx.coroutines.launch
 
 @Composable
 fun AuthGateScreen(viewModel: LeanCoachViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val language by viewModel.language.collectAsState()
     val strings = remember(language) { Strings.forLanguage(language) }
 
@@ -72,6 +80,7 @@ fun AuthGateScreen(viewModel: LeanCoachViewModel) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var isGoogleLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -152,7 +161,7 @@ fun AuthGateScreen(viewModel: LeanCoachViewModel) {
                     color = Color.White
                 )
                 Text(
-                    text = "Cria a tua conta para aceder aos treinos, nutrição e progresso.",
+                    text = "Entra ou cria a tua conta para aceder aos treinos, nutrição e progresso.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.88f)
                 )
@@ -263,15 +272,14 @@ fun AuthGateScreen(viewModel: LeanCoachViewModel) {
                                 errorMsg = "Introduz o teu nome para criar a conta."
                             } else if (password.length < 6) {
                                 errorMsg = "A palavra-passe deve ter pelo menos 6 caracteres."
-                            } else if (clean.equals("usuario@email.com", ignoreCase = true)) {
-                                errorMsg = "Este e-mail já está registado. Usa o separador Entrar."
                             } else {
-                                viewModel.registerNormalAccount(clean, name.trim(), password)
+                                errorMsg = viewModel.registerNormalAccount(clean, name.trim(), password)
                             }
                         } else {
                             errorMsg = viewModel.loginWithEmailPassword(clean, password)
                         }
                     },
+                    enabled = !isGoogleLoading,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().height(52.dp).testTag("auth_submit_button")
                 ) {
@@ -293,15 +301,45 @@ fun AuthGateScreen(viewModel: LeanCoachViewModel) {
 
                 OutlinedButton(
                     onClick = {
-                        val clean = email.trim().takeIf { it.contains("@") } ?: "atleta@gmail.com"
-                        viewModel.loginWithGoogleAccount(clean, name.ifBlank { null })
+                        if (isGoogleLoading) return@OutlinedButton
+                        errorMsg = null
+                        isGoogleLoading = true
+                        scope.launch {
+                            when (val result = GoogleAuthHelper.signInWithGoogle(context)) {
+                                is GoogleAuthResult.Success -> {
+                                    isGoogleLoading = false
+                                    viewModel.loginWithGoogleAccount(
+                                        email = result.email,
+                                        displayName = result.displayName,
+                                        uid = result.uid
+                                    )
+                                }
+                                is GoogleAuthResult.Cancelled -> {
+                                    isGoogleLoading = false
+                                }
+                                is GoogleAuthResult.Error -> {
+                                    isGoogleLoading = false
+                                    errorMsg = result.message
+                                }
+                            }
+                        }
                     },
+                    enabled = !isGoogleLoading,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().height(50.dp).testTag("auth_google_button")
                 ) {
-                    Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.signInGoogle, fontWeight = FontWeight.Bold)
+                    if (isGoogleLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("A autenticar...", fontWeight = FontWeight.Bold)
+                    } else {
+                        Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            if (isRegisterMode) "Criar conta com Google" else strings.signInGoogle,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

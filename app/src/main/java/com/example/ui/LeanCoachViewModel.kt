@@ -6,16 +6,19 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.auth.GoogleAuthHelper
 import com.example.data.AccountType
 import com.example.data.AchievementBadge
 import com.example.data.ActivityLogEntity
 import com.example.data.AnamnesisEntity
 import com.example.data.AppAccent
 import com.example.data.BillingTransaction
+import com.example.data.BillingTransactionEntity
 import com.example.data.BmiResult
 import com.example.data.BodyMeasurement
 import com.example.data.BodyMeasurementEntity
 import com.example.data.CheckInEntity
+import com.example.data.ClientEntity
 import com.example.data.ClientProfile
 import com.example.data.CouponEntity
 import com.example.data.DailyCheckIn
@@ -23,6 +26,7 @@ import com.example.data.EquipmentLocation
 import com.example.data.ExerciseCatalog
 import com.example.data.ExerciseItem
 import com.example.data.ExperienceLevel
+import com.example.data.FirestoreRepository
 import com.example.data.FunnelSnapshot
 import com.example.data.LeanCoachDatabase
 import com.example.data.LeanCoachSeeds
@@ -32,6 +36,7 @@ import com.example.data.MuscleGroup
 import com.example.data.NotificationEntity
 import com.example.data.OfficialExerciseEntity
 import com.example.data.OfficialProgram
+import com.example.data.OfficialProgramEntity
 import com.example.data.OnboardingState
 import com.example.data.PaymentStatus
 import com.example.data.PaywallMode
@@ -44,11 +49,15 @@ import com.example.data.ReminderItem
 import com.example.data.RevenueModel
 import com.example.data.SYSTEM_ADMIN_EMAIL
 import com.example.data.SetLogEntity
+import com.example.data.StripeCheckoutLaunchResult
+import com.example.data.StripeCheckoutRepository
+import com.example.data.StripeVerificationResult
 import com.example.data.SubscriptionStatus
 import com.example.data.SubscriptionTier
 import com.example.data.SupportTicketEntity
 import com.example.data.TrainerAccountStatus
 import com.example.data.TrainerAccountSummary
+import com.example.data.TrainerEntity
 import com.example.data.TrainingGoal
 import com.example.data.TrainingMethod
 import com.example.data.UserProfilePrefs
@@ -57,10 +66,13 @@ import com.example.data.WorkoutHistoryEntity
 import com.example.data.WorkoutTemplateEntity
 import com.example.i18n.AppLanguage
 import com.example.util.NotificationHelper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
@@ -76,6 +88,11 @@ private const val KEY_ONBOARDED = "onboarded"
 private const val KEY_OFFLINE_WEEK = "offline_week_cached"
 private const val KEY_SESSION_VERIFIED = "session_verified_v2"
 private const val KEY_REVIEWER_VERIFIED = "reviewer_session_verified"
+private const val KEY_FIREBASE_UID = "firebase_uid"
+private const val KEY_DEMO_DATA_PRESENT = "reviewer_demo_seeded"
+private const val KEY_PENDING_STRIPE_SESSION = "pending_stripe_session_id"
+private const val KEY_PENDING_STRIPE_PLAN = "pending_stripe_plan"
+private const val KEY_PENDING_STRIPE_ANNUAL = "pending_stripe_annual"
 private const val REVIEW_TEST_EMAIL = "usuario@email.com"
 private const val PASSWORD_SALT = "LeanCoachReviewV1:"
 private const val REVIEW_PASS_SHA256 = "665646371b8164d6e119ac51d14037a2e00906046f6d434e643b13098b05a403"
@@ -94,10 +111,24 @@ enum class AppScreen {
     ADMIN_DASHBOARD
 }
 
+data class StripeUiState(
+    val isLoading: Boolean = false,
+    val isConfigured: Boolean = false,
+    val hasPublishableKey: Boolean = false,
+    val launchUrl: String? = null,
+    val pendingSessionId: String? = null,
+    val pendingPlanKey: String = "pro",
+    val pendingAnnual: Boolean = true,
+    val statusMessage: String? = null
+)
+
 class LeanCoachViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val db = LeanCoachDatabase.getInstance(application)
     private val dao = db.dao()
+    private val firestoreRepo = FirestoreRepository(application)
+    private val stripeRepo = StripeCheckoutRepository()
+    private var firestoreClientsJob: Job? = null
 
     private val _language = MutableStateFlow(AppLanguage.fromCode(prefs.getString("app_lang", "pt")))
     val language: StateFlow<AppLanguage> = _language.asStateFlow()
@@ -115,10 +146,19 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private val initialUid: String? = prefs.getString(KEY_FIREBASE_UID, null)?.takeIf { it.isNotBlank() }
+
+    private val _currentUserUid = MutableStateFlow(initialUid)
+    val currentUserUid: StateFlow<String?> = _currentUserUid.asStateFlow()
+
     private val _currentScreen = MutableStateFlow(
         when {
             initialVerifiedEmail.isNullOrBlank() -> AppScreen.AUTH_GATE
-            prefs.getBoolean(KEY_ONBOARDED, false) -> AppScreen.DASHBOARD
+            prefs.getBoolean(KEY_ONBOARDED, false) -> {
+                val acc = runCatching { AccountType.valueOf(prefs.getString("account_type", "STUDENT") ?: "STUDENT") }
+                    .getOrDefault(AccountType.STUDENT)
+                if (acc == AccountType.TRAINER) AppScreen.ADMIN_DASHBOARD else AppScreen.DASHBOARD
+            }
             else -> AppScreen.ONBOARDING
         }
     )
@@ -133,7 +173,7 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
     private val _offlineWeekCached = MutableStateFlow(prefs.getBoolean(KEY_OFFLINE_WEEK, false))
     val offlineWeekCached: StateFlow<Boolean> = _offlineWeekCached.asStateFlow()
 
-    // Account & Auth (ONLY gugurai923@gmail.com has System Admin access!)
+    // Account & Auth (gugurai923@gmail.com + Google Play reviewer credentials)
     private val _userEmail = MutableStateFlow(initialVerifiedEmail)
     val userEmail: StateFlow<String?> = _userEmail.asStateFlow()
     private val _isLoggedIn = MutableStateFlow(!initialVerifiedEmail.isNullOrBlank())
@@ -145,12 +185,24 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
     )
     val isSystemAdmin: StateFlow<Boolean> = _isSystemAdmin.asStateFlow()
 
-    // Profile, Theme & Commitments
+    // Profile, Theme & Commitments (default accent = ORANGE, not green)
     private val _profilePrefs = MutableStateFlow(loadProfilePrefs())
     val profilePrefs: StateFlow<UserProfilePrefs> = _profilePrefs.asStateFlow()
 
     private val _latestPrBanner = MutableStateFlow<String?>(null)
     val latestPrBanner: StateFlow<String?> = _latestPrBanner.asStateFlow()
+
+    // Stripe Checkout UI State (persisted pending session survives external browser switch)
+    private val _stripeUiState = MutableStateFlow(
+        StripeUiState(
+            isConfigured = stripeRepo.isPaymentReady(),
+            hasPublishableKey = stripeRepo.hasValidPublishableKey(),
+            pendingSessionId = prefs.getString(KEY_PENDING_STRIPE_SESSION, null)?.takeIf { it.isNotBlank() },
+            pendingPlanKey = prefs.getString(KEY_PENDING_STRIPE_PLAN, "pro") ?: "pro",
+            pendingAnnual = prefs.getBoolean(KEY_PENDING_STRIPE_ANNUAL, true)
+        )
+    )
+    val stripeUiState: StateFlow<StripeUiState> = _stripeUiState.asStateFlow()
 
     // Trial & Subscription Lifecycle (Day 0 -> Day 10 funnel)
     private val _createdAtMs = MutableStateFlow(ensureCreatedAtMs())
@@ -187,7 +239,7 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
     private val _reminders = MutableStateFlow(LeanCoachSeeds.defaultReminders())
     val reminders: StateFlow<List<ReminderItem>> = _reminders.asStateFlow()
 
-    // Room-persisted streams
+    // Room-persisted streams (clean empty start for all real accounts)
     private val _setLogs = MutableStateFlow<List<SetLogEntity>>(emptyList())
     val setLogs: StateFlow<List<SetLogEntity>> = _setLogs.asStateFlow()
     private val _workoutHistory = MutableStateFlow<List<WorkoutHistoryEntity>>(emptyList())
@@ -215,14 +267,14 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
     private val _officialExercises = MutableStateFlow<List<OfficialExerciseEntity>>(emptyList())
     val officialExercises: StateFlow<List<OfficialExerciseEntity>> = _officialExercises.asStateFlow()
 
-    // Trainer & Admin in-memory configurable collections
-    private val _clients = MutableStateFlow(LeanCoachSeeds.defaultClients())
+    // Persisted Trainer & Admin collections (EMPTY for real accounts, populated strictly by user creation or reviewer account)
+    private val _clients = MutableStateFlow<List<ClientProfile>>(emptyList())
     val clients: StateFlow<List<ClientProfile>> = _clients.asStateFlow()
-    private val _billingTransactions = MutableStateFlow(LeanCoachSeeds.defaultBilling())
+    private val _billingTransactions = MutableStateFlow<List<BillingTransaction>>(emptyList())
     val billingTransactions: StateFlow<List<BillingTransaction>> = _billingTransactions.asStateFlow()
-    private val _trainers = MutableStateFlow(LeanCoachSeeds.defaultTrainers())
+    private val _trainers = MutableStateFlow<List<TrainerAccountSummary>>(emptyList())
     val trainers: StateFlow<List<TrainerAccountSummary>> = _trainers.asStateFlow()
-    private val _officialPrograms = MutableStateFlow(LeanCoachSeeds.defaultOfficialPrograms())
+    private val _officialPrograms = MutableStateFlow<List<OfficialProgram>>(emptyList())
     val officialPrograms: StateFlow<List<OfficialProgram>> = _officialPrograms.asStateFlow()
     private val _planLimits = MutableStateFlow(PlanLimitsConfig())
     val planLimits: StateFlow<PlanLimitsConfig> = _planLimits.asStateFlow()
@@ -245,10 +297,19 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         NotificationHelper.ensureChannel(application)
-        seedInitialDataIfNeeded()
         observeRoomStreams()
+        if (isReviewerSessionActive()) {
+            seedReviewerDemoDataIfNeeded()
+        } else {
+            clearReviewerDemoDataIfPresent()
+        }
+        initialUid?.let { uid -> startFirestoreClientSync(uid) }
         evaluateTrialLifecycleNotifications()
     }
+
+    private fun isReviewerSessionActive(): Boolean =
+        _userEmail.value?.equals(REVIEW_TEST_EMAIL, ignoreCase = true) == true &&
+            prefs.getBoolean(KEY_REVIEWER_VERIFIED, false)
 
     private fun ensureCreatedAtMs(): Long {
         var created = prefs.getLong("created_at_ms", 0L)
@@ -283,9 +344,9 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun loadFunnelSnapshot(): FunnelSnapshot = FunnelSnapshot(
-        onboardingCompleted = prefs.getInt("funnel_onboarding", 1),
-        trialStarted = prefs.getInt("funnel_trial", 1),
-        firstWorkoutCompleted = prefs.getInt("funnel_first_workout", 1),
+        onboardingCompleted = prefs.getInt("funnel_onboarding", 0),
+        trialStarted = prefs.getInt("funnel_trial", 0),
+        firstWorkoutCompleted = prefs.getInt("funnel_first_workout", 0),
         subscriptionConverted = prefs.getInt("funnel_converted", 0),
         limitedAccessSelected = prefs.getInt("funnel_limited", 0)
     )
@@ -325,18 +386,153 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         _trialDayNumber.value = 0
         _trialDaysRemaining.value = 7
         _subscriptionStatus.value = SubscriptionStatus.TRIAL_ACTIVE
+        _paywallMode.value = PaywallMode.MANAGE
         incrementFunnelEvent("funnel_trial", "trial_started", if (annual) "Oferta Anual (7 dias grátis)" else "Oferta Mensal (7 dias grátis)")
-        pushNotification("STUDENT", "7 dias grátis iniciados!", "Hoje: 0,00. Enviaremos um lembrete no Dia 5 antes do fim do teste.", "PAYMENT")
-        _planBannerMessage.value = "Acesso Pro libertado por 7 dias grátis!"
+        pushNotification("STUDENT", "7 dias grátis iniciados!", "Hoje: $0.00 USD. Podes pagar antecipadamente quando quiseres; enviaremos um lembrete no Dia 5.", "PAYMENT")
+        _planBannerMessage.value = "Acesso Pro libertado por 7 dias grátis! Podes assinar a qualquer momento."
+        syncCurrentProfileToFirestore(onboarded = prefs.getBoolean(KEY_ONBOARDED, false))
         _currentScreen.value = if (_onboardingState.value.accountType == AccountType.TRAINER) AppScreen.ADMIN_DASHBOARD else AppScreen.DASHBOARD
     }
 
     fun continueWithLimitedAccess() {
         prefs.edit().putString("sub_status", SubscriptionStatus.FREE_LIMITED.key).apply()
         _subscriptionStatus.value = SubscriptionStatus.FREE_LIMITED
+        _paywallMode.value = PaywallMode.MANAGE
         incrementFunnelEvent("funnel_limited", "limited_access_selected", "Utilizador optou por acesso limitado no Dia 0")
         _planBannerMessage.value = "Estás no modo de acesso limitado."
+        syncCurrentProfileToFirestore(onboarded = prefs.getBoolean(KEY_ONBOARDED, false))
         _currentScreen.value = if (_onboardingState.value.accountType == AccountType.TRAINER) AppScreen.ADMIN_DASHBOARD else AppScreen.DASHBOARD
+    }
+
+    // Real Stripe Payment Checkout Flow (no fake URLs, no instant unverified unlock)
+    fun initiateStripeCheckout(planKey: String, annual: Boolean) {
+        viewModelScope.launch {
+            _stripeUiState.update {
+                it.copy(
+                    isLoading = true,
+                    statusMessage = null,
+                    pendingPlanKey = planKey,
+                    pendingAnnual = annual,
+                    launchUrl = null
+                )
+            }
+            val refId = _currentUserUid.value ?: _userEmail.value ?: "kukina_user"
+            when (val res = stripeRepo.startCheckout(planKey, annual, _userEmail.value, refId)) {
+                is StripeCheckoutLaunchResult.ReadyUrl -> {
+                    prefs.edit().apply {
+                        if (!res.sessionId.isNullOrBlank()) putString(KEY_PENDING_STRIPE_SESSION, res.sessionId)
+                        else remove(KEY_PENDING_STRIPE_SESSION)
+                        putString(KEY_PENDING_STRIPE_PLAN, planKey)
+                        putBoolean(KEY_PENDING_STRIPE_ANNUAL, annual)
+                    }.apply()
+                    _stripeUiState.update {
+                        it.copy(
+                            isLoading = false,
+                            launchUrl = res.url,
+                            pendingSessionId = res.sessionId,
+                            pendingPlanKey = planKey,
+                            pendingAnnual = annual,
+                            statusMessage = "Checkout externo da Stripe aberto. Após pagar, serás redirecionado de volta para a app."
+                        )
+                    }
+                    logAction("Stripe", "Sessão iniciada para plano $planKey")
+                }
+                is StripeCheckoutLaunchResult.ConfigurationRequired -> {
+                    _stripeUiState.update {
+                        it.copy(
+                            isLoading = false,
+                            statusMessage = res.reasonPt
+                        )
+                    }
+                    _planBannerMessage.value = res.reasonPt
+                }
+                is StripeCheckoutLaunchResult.Error -> {
+                    _stripeUiState.update {
+                        it.copy(
+                            isLoading = false,
+                            statusMessage = res.messagePt
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun consumeStripeLaunchUrl() {
+        _stripeUiState.update { it.copy(launchUrl = null) }
+    }
+
+    fun dismissStripeMessage() {
+        _stripeUiState.update { it.copy(statusMessage = null) }
+    }
+
+    fun handleStripeReturnUri(uri: Uri?) {
+        if (uri == null) return
+        if (uri.scheme != "kukinagym" || uri.host != "stripe-return") return
+        val status = uri.getQueryParameter("status").orEmpty().lowercase()
+        val planKey = uri.getQueryParameter("plan")?.takeIf { it.isNotBlank() } ?: _stripeUiState.value.pendingPlanKey
+        val sessionId = uri.getQueryParameter("session_id")?.takeIf { it.isNotBlank() } ?: _stripeUiState.value.pendingSessionId
+
+        if (status == "cancel") {
+            prefs.edit().remove(KEY_PENDING_STRIPE_SESSION).apply()
+            _stripeUiState.update {
+                it.copy(
+                    isLoading = false,
+                    pendingSessionId = null,
+                    statusMessage = "Pagamento cancelado. Nenhuma cobrança foi efetuada."
+                )
+            }
+            return
+        }
+        if (status == "success" && !sessionId.isNullOrBlank()) {
+            verifyAndUnlockStripeSession(sessionId, planKey)
+        } else if (status == "success") {
+            _stripeUiState.update {
+                it.copy(
+                    isLoading = false,
+                    statusMessage = "Retorno recebido da Stripe. A aguardar confirmação do endpoint (STRIPE_CHECKOUT_API_URL)."
+                )
+            }
+        }
+    }
+
+    fun verifyPendingStripeSession() {
+        val state = _stripeUiState.value
+        val sessionId = state.pendingSessionId
+        if (sessionId.isNullOrBlank()) {
+            _stripeUiState.update {
+                it.copy(statusMessage = "Nenhuma sessão Stripe pendente para verificar.")
+            }
+            return
+        }
+        verifyAndUnlockStripeSession(sessionId, state.pendingPlanKey)
+    }
+
+    private fun verifyAndUnlockStripeSession(sessionId: String, planKey: String) {
+        viewModelScope.launch {
+            _stripeUiState.update { it.copy(isLoading = true, statusMessage = "A validar pagamento com a Stripe...") }
+            when (val res = stripeRepo.verifyCheckoutSession(sessionId, planKey)) {
+                is StripeVerificationResult.Verified -> {
+                    _stripeUiState.update {
+                        it.copy(
+                            isLoading = false,
+                            pendingSessionId = null,
+                            statusMessage = "Pagamento confirmado com sucesso!"
+                        )
+                    }
+                    confirmSecureCheckout(res.planKey)
+                }
+                is StripeVerificationResult.Pending -> {
+                    _stripeUiState.update { it.copy(isLoading = false, statusMessage = res.messagePt) }
+                }
+                is StripeVerificationResult.Cancelled -> {
+                    _stripeUiState.update { it.copy(isLoading = false, statusMessage = "Pagamento cancelado.") }
+                }
+                is StripeVerificationResult.Failed -> {
+                    _stripeUiState.update { it.copy(isLoading = false, statusMessage = res.messagePt) }
+                }
+            }
+        }
     }
 
     fun setSimulatedTrialDay(day: Int) {
@@ -426,7 +622,11 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
 
     private fun saveOnboardingToPrefs(s: OnboardingState, markOnboarded: Boolean = false) {
         prefs.edit().apply {
-            if (markOnboarded) putBoolean(KEY_ONBOARDED, true)
+            if (markOnboarded) {
+                putBoolean(KEY_ONBOARDED, true)
+                _userEmail.value?.let { putBoolean(accountOnboardedKey(it), true) }
+            }
+            _userEmail.value?.let { putString(accountTypeKey(it), s.accountType.name) }
             putString("user_name", s.userName)
             putString("account_type", s.accountType.name)
             putString("student_code", s.studentCode)
@@ -448,15 +648,18 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun seedInitialDataIfNeeded() {
+    // Seed demo data STRICTLY for the Google Play reviewer test account (usuario@email.com / usuario123).
+    // Real accounts and gugurai923@gmail.com start 100% clean with zero fictitious records!
+    private fun seedReviewerDemoDataIfNeeded() {
         viewModelScope.launch(Dispatchers.IO) {
+            prefs.edit().putBoolean(KEY_DEMO_DATA_PRESENT, true).apply()
             val now = System.currentTimeMillis()
             if (dao.countCheckIns() == 0) {
                 dao.upsertCheckIn(CheckInEntity("22 Dez", 72.8f, 7, 7.0f, 4, true, now - 3 * 86400_000L))
                 dao.upsertCheckIn(CheckInEntity("23 Dez", 72.5f, 8, 7.5f, 4, true, now - 2 * 86400_000L))
                 dao.upsertCheckIn(CheckInEntity("24 Dez", 72.1f, 8, 8.0f, 5, true, now - 86400_000L))
                 dao.insertMeasurement(BodyMeasurementEntity(dateLabel = "24 Dez", weightKg = 72.1f, waistCm = 82.5f, chestCm = 96.5f, armCm = 33.4f, hipCm = 97f, thighCm = 57.2f, timestampMs = now - 86400_000L))
-                dao.insertActivityLog(ActivityLogEntity(action = "Início", detail = "Perfil criado e base offline pronta", dateTimeLabel = nowLabel(), timestampMs = now))
+                dao.insertActivityLog(ActivityLogEntity(action = "Início", detail = "Ambiente de avaliação Google Play pronto", dateTimeLabel = nowLabel(), timestampMs = now))
             }
             if (dao.countWorkouts() == 0) {
                 dao.insertSetLog(SetLogEntity(exerciseId = "ex_squat", exerciseName = "Agachamento Livre", muscleGroup = MuscleGroup.LEGS.name, weightKg = 20f, reps = 12, volumeKg = 240f, workoutDayNumber = 1, timestampMs = now - 2 * 86400_000L))
@@ -486,6 +689,61 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
                 dao.insertOfficialExercise(OfficialExerciseEntity(name = "Agachamento Búlgaro", primaryMuscle = "Pernas", secondaryMuscle = "Glúteos / Core", equipment = "Halteres / Banco", videoUrl = "https://www.youtube.com/results?search_query=agachamento+bulgaro", cues = "Tronco firme • Joelho alinhado"))
                 dao.insertOfficialExercise(OfficialExerciseEntity(name = "Remada Curvada", primaryMuscle = "Costas", secondaryMuscle = "Bíceps", equipment = "Barra / Halteres", videoUrl = "https://www.youtube.com/results?search_query=remada+curvada", cues = "Coluna neutra • Puxar ao umbigo"))
             }
+            if (dao.countClients() == 0) {
+                LeanCoachSeeds.defaultClients().forEachIndexed { idx, c ->
+                    dao.upsertClient(
+                        ClientEntity(
+                            id = c.id, name = c.name, studentCode = c.studentCode, goal = c.goal,
+                            currentWeight = c.currentWeight, targetWeight = c.targetWeight,
+                            adherencePercent = c.adherencePercent, streakDays = c.streakDays,
+                            planType = c.planType, lastCheckInDate = c.lastCheckInDate,
+                            trainerNotes = c.trainerNotes, paymentStatus = c.paymentStatus.name,
+                            daysSinceLastWorkout = c.daysSinceLastWorkout, planExpiresLabel = c.planExpiresLabel,
+                            monthlyFeeUsd = c.monthlyFeeUsd, timestampMs = now - idx * 1000L
+                        )
+                    )
+                }
+            }
+            if (dao.countTrainers() == 0) {
+                LeanCoachSeeds.defaultTrainers().forEach { t ->
+                    dao.upsertTrainer(
+                        TrainerEntity(
+                            id = t.id, name = t.name, trainerCode = t.trainerCode,
+                            activeStudents = t.activeStudents, planLabel = t.planLabel,
+                            credentialCode = t.credentialCode, status = t.status.name
+                        )
+                    )
+                }
+            }
+            if (dao.countOfficialPrograms() == 0) {
+                LeanCoachSeeds.defaultOfficialPrograms().forEachIndexed { idx, p ->
+                    dao.upsertOfficialProgram(
+                        OfficialProgramEntity(
+                            id = p.id, title = p.title, goalLabel = p.goalLabel,
+                            weeks = p.weeks, daysPerWeek = p.daysPerWeek, timestampMs = now - idx * 1000L
+                        )
+                    )
+                }
+            }
+            if (dao.countBillingTransactions() == 0) {
+                LeanCoachSeeds.defaultBilling().forEachIndexed { idx, b ->
+                    dao.upsertBillingTransaction(
+                        BillingTransactionEntity(
+                            id = b.id, customerName = b.customerName, planName = b.planName,
+                            amountUsd = b.amountUsd, dateLabel = b.date, status = b.status,
+                            timestampMs = now - idx * 1000L
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun clearReviewerDemoDataIfPresent() {
+        if (!prefs.getBoolean(KEY_DEMO_DATA_PRESENT, false)) return
+        prefs.edit().putBoolean(KEY_DEMO_DATA_PRESENT, false).apply()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { db.clearAllTables() }
         }
     }
 
@@ -502,6 +760,84 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch { dao.observeTickets().collect { _tickets.value = it } }
         viewModelScope.launch { dao.observeCoupons().collect { _coupons.value = it } }
         viewModelScope.launch { dao.observeOfficialExercises().collect { _officialExercises.value = it } }
+        viewModelScope.launch {
+            dao.observeClients().collect { rows ->
+                _clients.value = rows.map { e ->
+                    ClientProfile(
+                        id = e.id, name = e.name, studentCode = e.studentCode, goal = e.goal,
+                        currentWeight = e.currentWeight, targetWeight = e.targetWeight,
+                        adherencePercent = e.adherencePercent, streakDays = e.streakDays,
+                        planType = e.planType, lastCheckInDate = e.lastCheckInDate,
+                        trainerNotes = e.trainerNotes,
+                        paymentStatus = runCatching { PaymentStatus.valueOf(e.paymentStatus) }.getOrDefault(PaymentStatus.PAID),
+                        daysSinceLastWorkout = e.daysSinceLastWorkout, planExpiresLabel = e.planExpiresLabel,
+                        monthlyFeeUsd = e.monthlyFeeUsd
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            dao.observeTrainers().collect { rows ->
+                _trainers.value = rows.map { e ->
+                    TrainerAccountSummary(
+                        id = e.id, name = e.name, trainerCode = e.trainerCode,
+                        activeStudents = e.activeStudents, planLabel = e.planLabel,
+                        credentialCode = e.credentialCode,
+                        status = runCatching { TrainerAccountStatus.valueOf(e.status) }.getOrDefault(TrainerAccountStatus.PENDING)
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            dao.observeOfficialPrograms().collect { rows ->
+                _officialPrograms.value = rows.map { e ->
+                    OfficialProgram(e.id, e.title, e.goalLabel, e.weeks, e.daysPerWeek)
+                }
+            }
+        }
+        viewModelScope.launch {
+            dao.observeBillingTransactions().collect { rows ->
+                _billingTransactions.value = rows.map { e ->
+                    BillingTransaction(e.id, e.customerName, e.planName, e.amountUsd, e.dateLabel, e.status)
+                }
+            }
+        }
+    }
+
+    private fun startFirestoreClientSync(uid: String) {
+        firestoreClientsJob?.cancel()
+        if (uid.isBlank()) return
+        firestoreClientsJob = viewModelScope.launch {
+            firestoreRepo.observeTrainerClients(uid)
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                    Log.w(TAG, "Stopped observing Firestore clients cleanly", e)
+                }
+                .collect { remoteClients ->
+                    remoteClients.forEach { rc ->
+                        dao.upsertClient(
+                            ClientEntity(
+                                id = rc.id,
+                                name = rc.name,
+                                studentCode = rc.studentCode,
+                                goal = rc.goal,
+                                currentWeight = rc.currentWeightKg.toFloat(),
+                                targetWeight = rc.targetWeightKg.toFloat(),
+                                adherencePercent = rc.adherencePercent,
+                                streakDays = 1,
+                                planType = "Pro",
+                                lastCheckInDate = "Hoje",
+                                trainerNotes = "",
+                                paymentStatus = PaymentStatus.PAID.name,
+                                daysSinceLastWorkout = 0,
+                                planExpiresLabel = "Mensal",
+                                monthlyFeeUsd = 17.99,
+                                timestampMs = rc.createdAt?.toDate()?.time ?: System.currentTimeMillis()
+                            )
+                        )
+                    }
+                }
+        }
     }
 
     private fun recomputeStats(logs: List<SetLogEntity>, history: List<WorkoutHistoryEntity>, checkIns: List<DailyCheckIn>) {
@@ -509,9 +845,6 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         logs.forEach { log ->
             val g = runCatching { MuscleGroup.valueOf(log.muscleGroup) }.getOrDefault(MuscleGroup.LEGS)
             muscleMap[g] = (muscleMap[g] ?: 0f) + log.volumeKg
-        }
-        if (muscleMap.isEmpty() && history.isNotEmpty()) {
-            muscleMap[MuscleGroup.LEGS] = 2120f; muscleMap[MuscleGroup.CHEST] = 960f; muscleMap[MuscleGroup.CORE] = 520f
         }
         _volumeByMuscle.value = muscleMap
         _personalRecords.value = logs.groupBy { it.exerciseName }.map { (name, exLogs) ->
@@ -647,6 +980,9 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
 
     // Trainer CRM & Billing
     fun updateClientPaymentStatus(clientId: String, status: PaymentStatus) {
+        viewModelScope.launch(Dispatchers.IO) {
+            dao.updateClientPaymentStatus(clientId, status.name)
+        }
         _clients.update { list -> list.map { if (it.id == clientId) it.copy(paymentStatus = status) else it } }
         logAction("Financeiro", "Status de pagamento atualizado para ${status.labelPt}")
     }
@@ -661,6 +997,9 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
 
     // Admin Controls
     fun setTrainerStatus(trainerId: String, status: TrainerAccountStatus) {
+        viewModelScope.launch(Dispatchers.IO) {
+            dao.updateTrainerStatus(trainerId, status.name)
+        }
         _trainers.update { list -> list.map { if (it.id == trainerId) it.copy(status = status) else it } }
         pushNotification("TRAINER", "Estado da conta atualizado", "A tua conta de Personal Trainer está agora: ${status.labelPt}.", "SYSTEM")
     }
@@ -677,7 +1016,11 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun addOfficialProgram(title: String, goalLabel: String, weeks: Int, daysPerWeek: Int) {
         if (title.isBlank()) return
-        _officialPrograms.update { listOf(OfficialProgram("off_${System.currentTimeMillis()}", title.trim(), goalLabel.ifBlank { "Condicionamento" }, weeks.coerceIn(4, 16), daysPerWeek.coerceIn(2, 6))) + it }
+        val prog = OfficialProgram("off_${System.currentTimeMillis()}", title.trim(), goalLabel.ifBlank { "Condicionamento" }, weeks.coerceIn(4, 16), daysPerWeek.coerceIn(2, 6))
+        viewModelScope.launch(Dispatchers.IO) {
+            dao.upsertOfficialProgram(OfficialProgramEntity(prog.id, prog.title, prog.goalLabel, prog.weeks, prog.daysPerWeek, System.currentTimeMillis()))
+        }
+        _officialPrograms.update { listOf(prog) + it }
         pushNotification("STUDENT", "Novo programa oficial", "Já disponível: $title ($weeks semanas).", "SYSTEM")
     }
 
@@ -713,7 +1056,7 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         _planBannerMessage.value = "Aviso enviado para $targetRole."
     }
 
-    // Existing core methods
+    // Core actions & Logging
     private fun logAction(action: String, detail: String) {
         viewModelScope.launch(Dispatchers.IO) {
             dao.insertActivityLog(ActivityLogEntity(action = action, detail = detail, dateTimeLabel = nowLabel(), timestampMs = System.currentTimeMillis()))
@@ -735,11 +1078,21 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun navigateTo(screen: AppScreen) {
-        _currentScreen.value = if (!_isLoggedIn.value && screen != AppScreen.AUTH_GATE) {
-            AppScreen.AUTH_GATE
-        } else {
-            screen
+        if (!_isLoggedIn.value && screen != AppScreen.AUTH_GATE) {
+            _currentScreen.value = AppScreen.AUTH_GATE
+            return
         }
+        val canAccessTrainerPanel = _isSystemAdmin.value ||
+            _onboardingState.value.accountType == AccountType.TRAINER ||
+            _onboardingState.value.accountType == AccountType.ADMIN
+        if (screen == AppScreen.ADMIN_DASHBOARD && !canAccessTrainerPanel) {
+            _currentScreen.value = AppScreen.DASHBOARD
+            return
+        }
+        if (screen == AppScreen.SUBSCRIPTION && prefs.getBoolean(KEY_ONBOARDED, false) && _paywallMode.value == PaywallMode.ENTRY_DAY0) {
+            _paywallMode.value = PaywallMode.MANAGE
+        }
+        _currentScreen.value = screen
     }
     fun clearBannerMessage() { _planBannerMessage.value = null }
     fun clearPrBanner() { _latestPrBanner.value = null }
@@ -763,6 +1116,7 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         _selectedWorkoutIndex.value = 0
         incrementFunnelEvent("funnel_onboarding", "onboarding_completed", "${state.trainingGoal.labelPt} • ${state.daysPerWeek} dias/semana")
         _planBannerMessage.value = "O teu plano de ${state.daysPerWeek} dias/semana está pronto."
+        syncCurrentProfileToFirestore(onboarded = true)
         if (!isSubscribed && _subscriptionStatus.value != SubscriptionStatus.FREE_LIMITED) {
             _paywallMode.value = PaywallMode.ENTRY_DAY0
             _currentScreen.value = AppScreen.SUBSCRIPTION
@@ -804,29 +1158,49 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         durationMinutes: Int, fatigueRating: Int, feedbackNote: String = ""
     ) {
         val studentName = _onboardingState.value.userName.ifBlank { "Aluno" }
+        val safeDuration = durationMinutes.coerceAtLeast(1)
         viewModelScope.launch(Dispatchers.IO) {
-            dao.insertWorkoutHistory(WorkoutHistoryEntity(dayNumber = day.dayNumber, title = day.title, totalVolumeKg = totalVolumeKg, totalSets = totalSets, durationMinutes = durationMinutes.coerceAtLeast(1), fatigueRating = fatigueRating, dateLabel = todayDateLabel(), timestampMs = System.currentTimeMillis()))
+            dao.insertWorkoutHistory(WorkoutHistoryEntity(dayNumber = day.dayNumber, title = day.title, totalVolumeKg = totalVolumeKg, totalSets = totalSets, durationMinutes = safeDuration, fatigueRating = fatigueRating, dateLabel = todayDateLabel(), timestampMs = System.currentTimeMillis()))
             dao.insertActivityLog(ActivityLogEntity(action = "Treino Concluído", detail = "${day.title} • ${totalVolumeKg.toInt()} kg • ${feedbackNote.ifBlank { "esforço $fatigueRating/5" }}", dateTimeLabel = nowLabel(), timestampMs = System.currentTimeMillis()))
+            _currentUserUid.value?.let { uid ->
+                firestoreRepo.saveWorkoutLog(uid, day.title, safeDuration, nowLabel())
+            }
         }
         if (!prefs.getBoolean("first_workout_logged", false)) {
             prefs.edit().putBoolean("first_workout_logged", true).apply()
             incrementFunnelEvent("funnel_first_workout", "first_workout_completed", "${day.title} • ${totalVolumeKg.toInt()} kg")
         }
         val isPain = feedbackNote.contains("dor", ignoreCase = true) || feedbackNote.contains("pesado", ignoreCase = true)
-        pushNotification(
-            recipientRole = "TRAINER",
-            title = if (isPain) "Alerta de treino: $studentName" else "$studentName concluiu o treino",
-            message = "${day.title} • ${totalVolumeKg.toInt()} kg${if (feedbackNote.isNotBlank()) " • \"$feedbackNote\"" else ""}",
-            category = if (isPain) "PAIN" else "WORKOUT"
-        )
-        _planBannerMessage.value = if (isPain) "Feedback enviado ao teu Personal Trainer." else "Treino concluído e notificado ao treinador!"
+        val hasTrainerLink = _onboardingState.value.linkedTrainerCode.isNotBlank() ||
+            _onboardingState.value.accountType == AccountType.TRAINER
+        if (hasTrainerLink) {
+            pushNotification(
+                recipientRole = "TRAINER",
+                title = if (isPain) "Alerta de treino: $studentName" else "$studentName concluiu o treino",
+                message = "${day.title} • ${totalVolumeKg.toInt()} kg${if (feedbackNote.isNotBlank()) " • \"$feedbackNote\"" else ""}",
+                category = if (isPain) "PAIN" else "WORKOUT"
+            )
+            _planBannerMessage.value = if (isPain) "Feedback enviado ao teu Personal Trainer." else "Treino concluído e notificado ao treinador!"
+        } else {
+            pushNotification(
+                recipientRole = "STUDENT",
+                title = "Treino concluído!",
+                message = "${day.title} • ${totalVolumeKg.toInt()} kg registados no teu histórico.",
+                category = "WORKOUT"
+            )
+            _planBannerMessage.value = "Treino concluído e registado no teu histórico!"
+        }
     }
 
     fun addCheckIn(weight: Float, water: Int, sleep: Float, energy: Int, adhered: Boolean) {
         updateOnboarding { it.copy(currentWeightKg = weight) }
+        val entry = DailyCheckIn("Hoje", weight, water, sleep, energy, adhered)
         viewModelScope.launch(Dispatchers.IO) {
             dao.upsertCheckIn(CheckInEntity("Hoje", weight, water, sleep, energy, adhered, System.currentTimeMillis()))
             dao.insertActivityLog(ActivityLogEntity(action = "Check-in Diário", detail = "$weight kg • $water copos • ${sleep}h sono", dateTimeLabel = nowLabel(), timestampMs = System.currentTimeMillis()))
+            _currentUserUid.value?.let { uid ->
+                firestoreRepo.saveCheckIn(uid, entry)
+            }
         }
     }
 
@@ -843,7 +1217,7 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
                 val context = getApplication<Application>()
                 val photosDir = File(context.filesDir, "progress_photos").apply { mkdirs() }
                 val destFile = File(photosDir, "${label.lowercase()}_${System.currentTimeMillis()}.jpg")
-                context.contentResolver.openInputStream(sourceUri)?.use { input -> destFile.outputStream().use { output -> input.copyTo(output) } }
+                context.contentResolver.openInputStream(sourceUri)?.use { input -> destFile.outputStream().use { out -> input.copyTo(out) } }
                 if (destFile.exists() && destFile.length() > 0L) {
                     dao.deletePhotosByLabel(label)
                     dao.insertProgressPhoto(ProgressPhotoEntity(label = label, filePath = destFile.absolutePath, dateLabel = todayDateLabel(), timestampMs = System.currentTimeMillis()))
@@ -863,42 +1237,161 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         _reminders.value.firstOrNull { it.id == reminderId }?.let { logAction("Lembrete", "${it.title}: ${if (it.enabled) "ativo" else "inativo"}") }
     }
 
-    fun loginWithGoogleAccount(email: String, displayName: String?) {
+    // Google Sign-In & Google Sign-Up (via CredentialManager + Firebase Auth)
+    fun loginWithGoogleAccount(email: String, displayName: String?, uid: String = "") {
+        clearReviewerDemoDataIfPresent()
         val cleanEmail = email.trim()
-        _userEmail.value = cleanEmail; _isLoggedIn.value = true
-        _isSystemAdmin.value = checkIsSystemAdmin(cleanEmail)
+        val cleanUid = uid.trim()
+        val admin = checkIsSystemAdmin(cleanEmail)
+        _userEmail.value = cleanEmail
+        _currentUserUid.value = cleanUid.ifBlank { null }
+        _isLoggedIn.value = true
+        _isSystemAdmin.value = admin
+        val previouslyOnboarded = prefs.getBoolean(accountOnboardedKey(cleanEmail), false)
         prefs.edit()
             .putString("user_email", cleanEmail)
+            .apply {
+                if (cleanUid.isNotBlank()) putString(KEY_FIREBASE_UID, cleanUid) else remove(KEY_FIREBASE_UID)
+            }
             .putBoolean(KEY_SESSION_VERIFIED, true)
+            .putBoolean(KEY_ONBOARDED, previouslyOnboarded)
             .remove(KEY_REVIEWER_VERIFIED)
             .apply()
-        val resolvedName = displayName?.takeIf { it.isNotBlank() } ?: cleanEmail.substringBefore("@").replaceFirstChar { it.uppercase() }
-        updateOnboarding { it.copy(userName = resolvedName) }
+        val resolvedAccountType = if (admin) {
+            AccountType.ADMIN
+        } else {
+            runCatching {
+                AccountType.valueOf(prefs.getString(accountTypeKey(cleanEmail), AccountType.STUDENT.name) ?: AccountType.STUDENT.name)
+            }.getOrDefault(AccountType.STUDENT).let { if (it == AccountType.ADMIN) AccountType.STUDENT else it }
+        }
+        val resolvedName = displayName?.takeIf { it.isNotBlank() }
+            ?: prefs.getString(accountNameKey(cleanEmail), null)
+            ?: cleanEmail.substringBefore("@").replaceFirstChar { it.uppercase() }
+        prefs.edit().putString(accountNameKey(cleanEmail), resolvedName).apply()
+        updateOnboarding { cur ->
+            cur.copy(
+                userName = resolvedName,
+                accountType = resolvedAccountType
+            )
+        }
         logAction("Sessão Google", "Entrada como $cleanEmail")
-        _planBannerMessage.value = if (_isSystemAdmin.value) "Sessão de Administrador iniciada." else "Sessão iniciada com Google."
-        routeAfterAuthentication()
+        _planBannerMessage.value = if (admin) "Sessão de Administrador ($cleanEmail) iniciada." else "Sessão Google iniciada."
+        if (cleanUid.isNotBlank()) {
+            startFirestoreClientSync(cleanUid)
+            hydrateOrCreateGoogleUserProfile(cleanUid, cleanEmail, resolvedName, previouslyOnboarded)
+        } else {
+            routeAfterAuthentication(forceOnboarded = previouslyOnboarded)
+        }
     }
 
-    fun registerNormalAccount(email: String, name: String, password: String = "") {
-        val cleanEmail = email.trim()
-        if (cleanEmail.equals(REVIEW_TEST_EMAIL, ignoreCase = true)) {
-            _planBannerMessage.value = "Este e-mail já está reservado. Usa o separador Entrar."
-            return
+    private fun hydrateOrCreateGoogleUserProfile(
+        uid: String,
+        email: String,
+        resolvedName: String,
+        localOnboarded: Boolean
+    ) {
+        viewModelScope.launch {
+            val remote = firestoreRepo.fetchUserProfile(uid)
+            if (remote != null) {
+                val remoteOnboarded = remote.onboarded || localOnboarded
+                val goal = runCatching { TrainingGoal.valueOf(remote.trainingGoal) }.getOrDefault(_onboardingState.value.trainingGoal)
+                val equip = runCatching { EquipmentLocation.valueOf(remote.equipmentLocation) }.getOrDefault(_onboardingState.value.equipmentLocation)
+                val level = runCatching { ExperienceLevel.valueOf(remote.experienceLevel) }.getOrDefault(_onboardingState.value.experienceLevel)
+                val remoteAcc = runCatching { AccountType.valueOf(remote.accountType) }.getOrDefault(AccountType.STUDENT)
+                val safeAcc = if (remoteAcc == AccountType.ADMIN && !checkIsSystemAdmin(email)) AccountType.STUDENT else remoteAcc
+
+                updateOnboarding { cur ->
+                    cur.copy(
+                        userName = remote.displayName.ifBlank { resolvedName },
+                        accountType = safeAcc,
+                        trainingGoal = goal,
+                        goal = goal.labelPt,
+                        equipmentLocation = equip,
+                        equipment = equip.labelPt,
+                        experienceLevel = level,
+                        level = level.labelPt,
+                        daysPerWeek = remote.daysPerWeek.coerceIn(2, 6),
+                        currentWeightKg = remote.currentWeightKg.toFloat(),
+                        targetWeightKg = remote.targetWeightKg.toFloat(),
+                        heightCm = remote.heightCm,
+                        age = remote.age
+                    )
+                }
+                val accent = AppAccent.fromCode(remote.accentHex)
+                updateProfilePrefs { it.copy(accentHex = accent.code, themeMode = if (remote.themeMode == "dark") "dark" else "light") }
+                val remoteTier = runCatching { SubscriptionTier.valueOf(remote.subscriptionTier) }.getOrDefault(SubscriptionTier.FREE)
+                if (remoteTier != SubscriptionTier.FREE) {
+                    _subscriptionTier.value = remoteTier
+                    _subscriptionStatus.value = SubscriptionStatus.PRO_ACTIVE
+                    prefs.edit().putString("sub_tier", remoteTier.name).putString("sub_status", SubscriptionStatus.PRO_ACTIVE.key).apply()
+                }
+                prefs.edit().putBoolean(KEY_ONBOARDED, remoteOnboarded).putBoolean(accountOnboardedKey(email), remoteOnboarded).apply()
+                _workouts.value = ExerciseCatalog.generateProgram(_onboardingState.value)
+                routeAfterAuthentication(forceOnboarded = remoteOnboarded)
+            } else {
+                syncCurrentProfileToFirestore(onboarded = localOnboarded)
+                routeAfterAuthentication(forceOnboarded = localOnboarded)
+            }
         }
-        _userEmail.value = cleanEmail; _isLoggedIn.value = true
-        _isSystemAdmin.value = checkIsSystemAdmin(cleanEmail)
+    }
+
+    private fun syncCurrentProfileToFirestore(onboarded: Boolean) {
+        val uid = _currentUserUid.value ?: return
+        val email = _userEmail.value ?: return
+        val state = _onboardingState.value
+        val p = _profilePrefs.value
+        viewModelScope.launch(Dispatchers.IO) {
+            firestoreRepo.upsertUserProfile(
+                uid = uid,
+                email = email,
+                displayName = state.userName,
+                accountType = state.accountType,
+                subscriptionTier = _subscriptionTier.value,
+                subscriptionStatus = _subscriptionStatus.value,
+                onboarded = onboarded,
+                onboarding = state,
+                profilePrefs = p
+            )
+        }
+    }
+
+    fun registerNormalAccount(email: String, name: String, password: String = ""): String? {
+        val cleanEmail = email.trim()
+        if (!cleanEmail.contains("@") || !cleanEmail.contains(".")) {
+            return "Introduz um e-mail válido para continuar."
+        }
+        if (cleanEmail.equals(REVIEW_TEST_EMAIL, ignoreCase = true) || prefs.contains(passwordHashKey(cleanEmail))) {
+            return "Este e-mail já está registado. Usa o separador Entrar."
+        }
+        clearReviewerDemoDataIfPresent()
+        val admin = checkIsSystemAdmin(cleanEmail)
+        _userEmail.value = cleanEmail
+        _currentUserUid.value = null
+        _isLoggedIn.value = true
+        _isSystemAdmin.value = admin
         val editor = prefs.edit()
             .putString("user_email", cleanEmail)
+            .remove(KEY_FIREBASE_UID)
             .putBoolean(KEY_SESSION_VERIFIED, true)
+            .putBoolean(KEY_ONBOARDED, false)
+            .putBoolean(accountOnboardedKey(cleanEmail), false)
             .remove(KEY_REVIEWER_VERIFIED)
         if (password.isNotEmpty()) {
             editor.putString(passwordHashKey(cleanEmail), sha256Hex("$PASSWORD_SALT${cleanEmail.lowercase()}:$password"))
         }
+        val cleanName = name.trim().ifBlank { cleanEmail.substringBefore("@").replaceFirstChar { it.uppercase() } }
+        editor.putString(accountNameKey(cleanEmail), cleanName)
         editor.apply()
-        if (name.isNotBlank()) updateOnboarding { it.copy(userName = name.trim()) }
+        updateOnboarding {
+            it.copy(
+                userName = cleanName,
+                accountType = if (admin) AccountType.ADMIN else AccountType.STUDENT
+            )
+        }
         logAction("Conta Criada", cleanEmail)
         _planBannerMessage.value = "Conta registada com sucesso."
-        routeAfterAuthentication()
+        routeAfterAuthentication(forceOnboarded = false)
+        return null
     }
 
     fun loginWithEmailPassword(email: String, password: String): String? {
@@ -915,6 +1408,7 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
                 return "Palavra-passe incorreta."
             }
             _userEmail.value = REVIEW_TEST_EMAIL
+            _currentUserUid.value = null
             _isLoggedIn.value = true
             _isSystemAdmin.value = true
             _subscriptionTier.value = SubscriptionTier.TRAINER
@@ -922,15 +1416,17 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
             _showDay6Modal.value = false
             prefs.edit()
                 .putString("user_email", REVIEW_TEST_EMAIL)
+                .remove(KEY_FIREBASE_UID)
                 .putBoolean(KEY_SESSION_VERIFIED, true)
                 .putBoolean(KEY_REVIEWER_VERIFIED, true)
                 .putBoolean(KEY_ONBOARDED, true)
                 .putString("sub_tier", SubscriptionTier.TRAINER.name)
                 .putString("sub_status", SubscriptionStatus.PRO_ACTIVE.key)
                 .apply()
+            seedReviewerDemoDataIfNeeded()
             updateOnboarding { it.copy(userName = "Avaliador", accountType = AccountType.STUDENT) }
             updateProfilePrefs { it.copy(parqCompleted = true, parqNeedsMedicalClearance = false) }
-            logAction("Sessão Iniciada", "Conta de avaliação com acesso completo")
+            logAction("Sessão Iniciada", "Conta de avaliação Google Play com acesso completo")
             _planBannerMessage.value = "Acesso completo ativado (Aluno, Personal Trainer e Admin)."
             _currentScreen.value = AppScreen.DASHBOARD
             return null
@@ -943,22 +1439,53 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
             return "Palavra-passe incorreta."
         }
 
+        clearReviewerDemoDataIfPresent()
+        val admin = checkIsSystemAdmin(cleanEmail)
+        val accountOnboarded = prefs.getBoolean(accountOnboardedKey(cleanEmail), prefs.getBoolean(KEY_ONBOARDED, false))
+        val savedName = prefs.getString(accountNameKey(cleanEmail), null)
+            ?: cleanEmail.substringBefore("@").replaceFirstChar { it.uppercase() }
+
         _userEmail.value = cleanEmail
+        _currentUserUid.value = null
         _isLoggedIn.value = true
-        _isSystemAdmin.value = checkIsSystemAdmin(cleanEmail)
+        _isSystemAdmin.value = admin
         prefs.edit()
             .putString("user_email", cleanEmail)
+            .remove(KEY_FIREBASE_UID)
             .putBoolean(KEY_SESSION_VERIFIED, true)
+            .putBoolean(KEY_ONBOARDED, accountOnboarded)
             .remove(KEY_REVIEWER_VERIFIED)
             .apply()
+        val savedAccountType = if (admin) {
+            AccountType.ADMIN
+        } else {
+            runCatching {
+                AccountType.valueOf(prefs.getString(accountTypeKey(cleanEmail), AccountType.STUDENT.name) ?: AccountType.STUDENT.name)
+            }.getOrDefault(AccountType.STUDENT).let { if (it == AccountType.ADMIN) AccountType.STUDENT else it }
+        }
+        updateOnboarding { cur ->
+            cur.copy(
+                userName = savedName,
+                accountType = savedAccountType
+            )
+        }
         logAction("Sessão Iniciada", "Entrada como $cleanEmail")
-        _planBannerMessage.value = "Sessão iniciada com sucesso."
-        routeAfterAuthentication()
+        _planBannerMessage.value = if (admin) "Sessão de Administrador iniciada." else "Sessão iniciada com sucesso."
+        routeAfterAuthentication(forceOnboarded = accountOnboarded)
         return null
     }
 
     private fun passwordHashKey(email: String): String =
         "pwd_hash_${sha256Hex(email.trim().lowercase()).take(16)}"
+
+    private fun accountOnboardedKey(email: String): String =
+        "account_onboarded_${sha256Hex(email.trim().lowercase()).take(16)}"
+
+    private fun accountNameKey(email: String): String =
+        "account_name_${sha256Hex(email.trim().lowercase()).take(16)}"
+
+    private fun accountTypeKey(email: String): String =
+        "account_type_${sha256Hex(email.trim().lowercase()).take(16)}"
 
     private fun sha256Hex(value: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
@@ -971,9 +1498,9 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
             expected.toByteArray(Charsets.UTF_8)
         )
 
-    private fun routeAfterAuthentication() {
+    private fun routeAfterAuthentication(forceOnboarded: Boolean? = null) {
         if (_currentScreen.value == AppScreen.AUTH_GATE) {
-            val onboarded = prefs.getBoolean(KEY_ONBOARDED, false)
+            val onboarded = forceOnboarded ?: prefs.getBoolean(KEY_ONBOARDED, false)
             _currentScreen.value = if (onboarded) {
                 if (_onboardingState.value.accountType == AccountType.TRAINER) AppScreen.ADMIN_DASHBOARD else AppScreen.DASHBOARD
             } else {
@@ -983,17 +1510,42 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun logout() {
-        _userEmail.value = null; _isLoggedIn.value = false; _isSystemAdmin.value = false
+        val wasReviewer = isReviewerSessionActive()
+        firestoreClientsJob?.cancel()
+        firestoreClientsJob = null
+        _userEmail.value = null
+        _currentUserUid.value = null
+        _isLoggedIn.value = false
+        _isSystemAdmin.value = false
+        _onboardingState.update { it.copy(accountType = AccountType.STUDENT) }
+        if (wasReviewer) {
+            clearReviewerDemoDataIfPresent()
+            _subscriptionTier.value = SubscriptionTier.FREE
+            _subscriptionStatus.value = SubscriptionStatus.TRIAL_ACTIVE
+            prefs.edit().remove("sub_tier").remove("sub_status").apply()
+        }
+        _stripeUiState.update {
+            it.copy(isLoading = false, launchUrl = null, pendingSessionId = null, statusMessage = null)
+        }
         prefs.edit()
             .remove("user_email")
+            .remove(KEY_FIREBASE_UID)
             .remove(KEY_SESSION_VERIFIED)
             .remove(KEY_REVIEWER_VERIFIED)
+            .remove(KEY_ONBOARDED)
+            .remove("account_type")
+            .remove(KEY_PENDING_STRIPE_SESSION)
+            .remove(KEY_PENDING_STRIPE_PLAN)
+            .remove(KEY_PENDING_STRIPE_ANNUAL)
             .apply()
+        viewModelScope.launch {
+            GoogleAuthHelper.signOutGoogle(getApplication())
+        }
         logAction("Sessão Terminada", "Utilizador saiu da conta")
         _currentScreen.value = AppScreen.AUTH_GATE
     }
 
-    // Exclusive System Admin verification (nobody else can access!)
+    // Exclusive System Admin verification
     fun checkIsSystemAdmin(email: String?): Boolean =
         email?.trim()?.equals(SYSTEM_ADMIN_EMAIL, ignoreCase = true) == true
 
@@ -1002,7 +1554,7 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         val days = daysCsv.split(",").map { it.trim() }.filter { it.isNotBlank() }
         return UserProfilePrefs(
             themeMode = prefs.getString("theme_mode", "light") ?: "light",
-            accentHex = prefs.getString("accent_color", AppAccent.LIME.code) ?: AppAccent.LIME.code,
+            accentHex = prefs.getString("accent_color", AppAccent.ORANGE.code) ?: AppAccent.ORANGE.code,
             photoPath = prefs.getString("photo_path", null),
             sex = prefs.getString("profile_sex", "Outro") ?: "Outro",
             dietaryRestrictions = prefs.getString("diet_restrictions", "Nenhuma") ?: "Nenhuma",
@@ -1046,11 +1598,13 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setThemeMode(mode: String) {
         _profilePrefs.update { cur -> cur.copy(themeMode = if (mode == "dark") "dark" else "light").also { saveProfilePrefs(it) } }
+        syncCurrentProfileToFirestore(onboarded = prefs.getBoolean(KEY_ONBOARDED, false))
         logAction("Tema", "Modo alterado para $mode")
     }
 
     fun setAccentColor(accent: AppAccent) {
         _profilePrefs.update { cur -> cur.copy(accentHex = accent.code).also { saveProfilePrefs(it) } }
+        syncCurrentProfileToFirestore(onboarded = prefs.getBoolean(KEY_ONBOARDED, false))
         logAction("Cor", "Destaque alterado para ${accent.labelPt}")
     }
 
@@ -1070,7 +1624,7 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
                     logAction("Perfil", "Foto de perfil atualizada")
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Failed saving profile photo", e)
+                Log.e(TAG, "Failed saving photo", e)
             }
         }
     }
@@ -1154,18 +1708,32 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun deleteAccountAndResetData() {
         val context = getApplication<Application>()
+        val uidToDelete = _currentUserUid.value
+        firestoreClientsJob?.cancel()
+        firestoreClientsJob = null
         prefs.edit().clear().apply()
         viewModelScope.launch(Dispatchers.IO) {
+            if (!uidToDelete.isNullOrBlank()) {
+                runCatching { firestoreRepo.deleteUserAccountDocument(uidToDelete) }
+            }
+            GoogleAuthHelper.signOutGoogle(context)
             runCatching { db.clearAllTables() }
             runCatching { File(context.filesDir, "profile").deleteRecursively() }
             runCatching { File(context.filesDir, "progress_photos").deleteRecursively() }
         }
         _userEmail.value = null
+        _currentUserUid.value = null
         _isLoggedIn.value = false
         _isSystemAdmin.value = false
         _subscriptionTier.value = SubscriptionTier.FREE
         _subscriptionStatus.value = SubscriptionStatus.TRIAL_ACTIVE
         _profilePrefs.value = UserProfilePrefs()
+        _onboardingState.value = OnboardingState()
+        _funnelSnapshot.value = FunnelSnapshot()
+        _clients.value = emptyList()
+        _trainers.value = emptyList()
+        _officialPrograms.value = emptyList()
+        _billingTransactions.value = emptyList()
         _latestPrBanner.value = null
         _currentScreen.value = AppScreen.AUTH_GATE
         _planBannerMessage.value = "Conta e todos os dados foram eliminados deste dispositivo."
@@ -1173,11 +1741,47 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun confirmSecureCheckout(planKey: String) {
         val tier = if (planKey == "trainer") SubscriptionTier.TRAINER else SubscriptionTier.PRO
+        val annual = _stripeUiState.value.pendingAnnual
+        val amount = when {
+            tier == SubscriptionTier.TRAINER -> 39.99
+            annual -> 129.0
+            else -> 17.99
+        }
+        val planLabel = when {
+            tier == SubscriptionTier.TRAINER -> "Personal Trainer"
+            annual -> "Pro Anual"
+            else -> "Pro Mensal"
+        }
         _subscriptionTier.value = tier
         _subscriptionStatus.value = SubscriptionStatus.PRO_ACTIVE
+        _paywallMode.value = PaywallMode.MANAGE
         _showDay6Modal.value = false
-        prefs.edit().putString("sub_tier", tier.name).putString("sub_status", SubscriptionStatus.PRO_ACTIVE.key).apply()
+        prefs.edit()
+            .putString("sub_tier", tier.name)
+            .putString("sub_status", SubscriptionStatus.PRO_ACTIVE.key)
+            .remove(KEY_PENDING_STRIPE_SESSION)
+            .remove(KEY_PENDING_STRIPE_PLAN)
+            .remove(KEY_PENDING_STRIPE_ANNUAL)
+            .apply()
+        val now = System.currentTimeMillis()
+        val customerName = _onboardingState.value.userName.ifBlank { _userEmail.value ?: "Utilizador" }
+        val tx = BillingTransaction("stripe_$now", customerName, planLabel, amount, todayDateLabel(), "Pago")
+        viewModelScope.launch(Dispatchers.IO) {
+            dao.upsertBillingTransaction(
+                BillingTransactionEntity(
+                    id = tx.id,
+                    customerName = tx.customerName,
+                    planName = tx.planName,
+                    amountUsd = tx.amountUsd,
+                    dateLabel = tx.date,
+                    status = tx.status,
+                    timestampMs = now
+                )
+            )
+        }
+        _billingTransactions.update { listOf(tx) + it }
         incrementFunnelEvent("funnel_converted", "subscription_converted", "Plano $planKey ativado")
+        syncCurrentProfileToFirestore(onboarded = prefs.getBoolean(KEY_ONBOARDED, false))
         if (tier == SubscriptionTier.TRAINER) {
             updateOnboarding { it.copy(accountType = AccountType.TRAINER) }
             pushNotification("TRAINER", "Plano Personal Trainer ativo", "Já podes gerir alunos, fichas e avaliações.", "PAYMENT")
@@ -1192,24 +1796,52 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         _subscriptionTier.value = SubscriptionTier.FREE
         _subscriptionStatus.value = SubscriptionStatus.FREE_LIMITED
         prefs.edit().putString("sub_tier", SubscriptionTier.FREE.name).putString("sub_status", SubscriptionStatus.FREE_LIMITED.key).apply()
+        syncCurrentProfileToFirestore(onboarded = prefs.getBoolean(KEY_ONBOARDED, false))
         pushNotification("STUDENT", "Assinatura cancelada", "Continuas com acesso ao modo gratuito.", "PAYMENT")
         _planBannerMessage.value = "Assinatura recorrente cancelada. Continuas com acesso ao modo gratuito."
     }
 
     fun addClient(name: String, goal: String, weightKg: Float, targetWeightKg: Float, planType: String) {
+        val now = System.currentTimeMillis()
         val newClient = ClientProfile(
-            id = "client_${System.currentTimeMillis()}", name = name.trim(), studentCode = "ALU-${(1000..9999).random()}",
+            id = "client_$now", name = name.trim(), studentCode = "ALU-${(1000..9999).random()}",
             goal = goal.trim().ifBlank { "Perda de Peso / Definição" }, currentWeight = weightKg, targetWeight = targetWeightKg,
             adherencePercent = 100, streakDays = 1, planType = planType, lastCheckInDate = "Hoje", paymentStatus = PaymentStatus.PAID, daysSinceLastWorkout = 0
         )
-        val amount = if (planType.contains("59")) 59.0 else 17.99
-        val tx = BillingTransaction("tx_${System.currentTimeMillis()}", newClient.name, if (planType.contains("59")) "Personal Trainer" else "Pro Mensal", amount, todayDateLabel())
+        val isTrainerPlan = planType.contains("39.99") || planType.contains("59") || planType.contains("Treinador", ignoreCase = true) || planType.contains("Trainer", ignoreCase = true)
+        val amount = if (isTrainerPlan) 39.99 else 17.99
+        val tx = BillingTransaction("tx_$now", newClient.name, if (isTrainerPlan) "Personal Trainer" else "Pro Mensal", amount, todayDateLabel())
+        viewModelScope.launch(Dispatchers.IO) {
+            dao.upsertClient(
+                ClientEntity(
+                    id = newClient.id, name = newClient.name, studentCode = newClient.studentCode,
+                    goal = newClient.goal, currentWeight = newClient.currentWeight, targetWeight = newClient.targetWeight,
+                    adherencePercent = newClient.adherencePercent, streakDays = newClient.streakDays,
+                    planType = newClient.planType, lastCheckInDate = newClient.lastCheckInDate,
+                    trainerNotes = newClient.trainerNotes, paymentStatus = newClient.paymentStatus.name,
+                    daysSinceLastWorkout = newClient.daysSinceLastWorkout, planExpiresLabel = newClient.planExpiresLabel,
+                    monthlyFeeUsd = amount, timestampMs = now
+                )
+            )
+            dao.upsertBillingTransaction(
+                BillingTransactionEntity(
+                    id = tx.id, customerName = tx.customerName, planName = tx.planName,
+                    amountUsd = tx.amountUsd, dateLabel = tx.date, status = tx.status, timestampMs = now
+                )
+            )
+            _currentUserUid.value?.let { uid ->
+                firestoreRepo.saveTrainerClient(uid, newClient)
+            }
+        }
         _clients.update { listOf(newClient) + it }
         _billingTransactions.update { listOf(tx) + it }
         pushNotification("TRAINER", "Novo aluno vinculado", "${newClient.name} (${newClient.studentCode}) entrou na tua lista.", "SYSTEM")
     }
 
     fun updateClientNote(clientId: String, note: String, newTargetKg: Float) {
+        viewModelScope.launch(Dispatchers.IO) {
+            dao.updateClientNote(clientId, note.trim(), newTargetKg)
+        }
         _clients.update { list -> list.map { if (it.id == clientId) it.copy(trainerNotes = note.trim(), targetWeight = newTargetKg) else it } }
         pushNotification("STUDENT", "Meta atualizada pelo treinador", "Nova meta: $newTargetKg kg. $note", "WORKOUT")
     }

@@ -228,6 +228,18 @@ fun AdminDashboardScreen(viewModel: LeanCoachViewModel) {
                                     }
                                 }
                             }
+                            if (clients.isEmpty()) {
+                                item {
+                                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
+                                        Text(
+                                            text = "Ainda não tens alunos adicionados. Toca em + Aluno ou partilha o teu código de convite.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(16.dp)
+                                        )
+                                    }
+                                }
+                            }
                             items(clients, key = { it.id }) { client ->
                                 val isInactiveAlert = client.daysSinceLastWorkout > 3
                                 Surface(
@@ -302,6 +314,11 @@ fun AdminDashboardScreen(viewModel: LeanCoachViewModel) {
                                     Text("Criar Nova Ficha / Template")
                                 }
                             }
+                            if (templates.isEmpty()) {
+                                item {
+                                    Text("Ainda não criaste modelos de treino.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                             items(templates, key = { it.id }) { tpl ->
                                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -330,6 +347,11 @@ fun AdminDashboardScreen(viewModel: LeanCoachViewModel) {
                                     Text("Nova Anamnese / Avaliação")
                                 }
                             }
+                            if (anamnesisList.isEmpty()) {
+                                item {
+                                    Text("Ainda não existem fichas de anamnese registadas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                             items(anamnesisList, key = { it.id }) { item ->
                                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -352,6 +374,11 @@ fun AdminDashboardScreen(viewModel: LeanCoachViewModel) {
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             item { Text("Mensalidades dos Alunos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                            if (clients.isEmpty()) {
+                                item {
+                                    Text("Adiciona alunos para gerir mensalidades.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                             items(clients, key = { "pay_${it.id}" }) { client ->
                                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

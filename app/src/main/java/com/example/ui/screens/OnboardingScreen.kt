@@ -692,7 +692,7 @@ fun OnboardingScreen(viewModel: LeanCoachViewModel) {
         AccountAuthDialog(
             strings = strings,
             currentEmail = userEmail,
-            onGoogleSuccess = { email, name -> viewModel.loginWithGoogleAccount(email, name) },
+            onGoogleSuccess = { email, name, uid -> viewModel.loginWithGoogleAccount(email, name, uid) },
             onRegisterNormal = { email, name -> viewModel.registerNormalAccount(email, name) },
             onLogout = { viewModel.logout() },
             onDismiss = { showAuthDialog = false }

@@ -20,17 +20,38 @@ val LeanCoachShapes = Shapes(
 @Composable
 fun LeanCoachTheme(
     darkTheme: Boolean = false,
-    accent: AppAccent = AppAccent.LIME,
+    accent: AppAccent = AppAccent.ORANGE,
     content: @Composable () -> Unit
 ) {
     val accentColor = Color(accent.colorHex)
     val accentOnColor = Color(accent.onColorHex)
-    val accentContainerLight = accentColor.copy(alpha = 0.20f)
-    val accentContainerDark = accentColor.copy(alpha = 0.24f)
+    val accentContainerLight = accentColor.copy(alpha = 0.16f)
+    val accentContainerDark = accentColor.copy(alpha = 0.22f)
 
-    // Ensure readable primary text/icons on light canvas for bright lime accent
-    val lightPrimary = if (accent == AppAccent.LIME) Color(0xFF4D6B00) else accentColor
+    // Ensure readable primary text/icons on light canvas for bright accents
+    val lightPrimary = when (accent) {
+        AppAccent.LIME -> Color(0xFF4D6B00)
+        AppAccent.ORANGE -> Color(0xFFEA580C)
+        else -> accentColor
+    }
     val lightOnPrimary = if (accent == AppAccent.LIME) Color.White else accentOnColor
+
+    // Pair Orange primary with Cobalt secondary so complementary actions stand out cleanly
+    val secondaryColor = if (accent == AppAccent.ORANGE) {
+        SemanticColors.CobaltSecondary
+    } else {
+        SemanticColors.WorkoutOrange
+    }
+    val secondaryDarkContainerText = if (accent == AppAccent.ORANGE) {
+        Color(0xFFDBEAFE)
+    } else {
+        Color(0xFFFFE4D6)
+    }
+    val secondaryLightContainerText = if (accent == AppAccent.ORANGE) {
+        Color(0xFF1E3A8A)
+    } else {
+        Color(0xFF662400)
+    }
 
     val colorScheme = if (darkTheme) {
         darkColorScheme(
@@ -38,10 +59,10 @@ fun LeanCoachTheme(
             onPrimary = accentOnColor,
             primaryContainer = accentContainerDark,
             onPrimaryContainer = OnSurfaceDark,
-            secondary = SemanticColors.WorkoutOrange,
+            secondary = secondaryColor,
             onSecondary = Color.White,
-            secondaryContainer = SemanticColors.WorkoutOrange.copy(alpha = 0.22f),
-            onSecondaryContainer = Color(0xFFFFE4D6),
+            secondaryContainer = secondaryColor.copy(alpha = 0.22f),
+            onSecondaryContainer = secondaryDarkContainerText,
             tertiary = SemanticColors.HydrationCyan,
             onTertiary = Color(0xFF002A33),
             tertiaryContainer = SemanticColors.HydrationCyan.copy(alpha = 0.22f),
@@ -61,10 +82,10 @@ fun LeanCoachTheme(
             onPrimary = lightOnPrimary,
             primaryContainer = accentContainerLight,
             onPrimaryContainer = OnSurfaceLight,
-            secondary = SemanticColors.WorkoutOrange,
+            secondary = secondaryColor,
             onSecondary = Color.White,
-            secondaryContainer = SemanticColors.WorkoutOrange.copy(alpha = 0.14f),
-            onSecondaryContainer = Color(0xFF662400),
+            secondaryContainer = secondaryColor.copy(alpha = 0.14f),
+            onSecondaryContainer = secondaryLightContainerText,
             tertiary = SemanticColors.HydrationCyan,
             onTertiary = Color.White,
             tertiaryContainer = SemanticColors.HydrationCyan.copy(alpha = 0.14f),

@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated Kukina Gym user profile and membership status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "User email address" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "accountType": { "type": "string", "description": "STUDENT, TRAINER, or ADMIN" },
+        "subscriptionTier": { "type": "string", "description": "FREE, PRO, or TRAINER" },
+        "subscriptionStatus": { "type": "string", "description": "TRIAL_ACTIVE, PRO_ACTIVE, FREE_LIMITED, or FREE_EXPIRED" },
+        "onboarded": { "type": "boolean", "description": "Whether onboarding flow is completed" },
+        "trainingGoal": { "type": "string", "description": "Selected training goal enum name" },
+        "equipmentLocation": { "type": "string", "description": "Selected equipment enum name" },
+        "experienceLevel": { "type": "string", "description": "Experience level enum name" },
+        "daysPerWeek": { "type": "integer", "description": "Training days per week" },
+        "currentWeightKg": { "type": "number", "description": "Current weight in kg" },
+        "targetWeightKg": { "type": "number", "description": "Target weight in kg" },
+        "heightCm": { "type": "integer", "description": "Height in cm" },
+        "age": { "type": "integer", "description": "Age in years" },
+        "accentHex": { "type": "string", "description": "Preferred UI accent hex code" },
+        "themeMode": { "type": "string", "description": "light or dark" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last profile update timestamp" }
+      },
+      "required": ["uid", "email", "displayName", "accountType", "onboarded", "updatedAt"]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Completed workout log under a user's subcollection.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "dayTitle": { "type": "string", "description": "Workout day title" },
+        "durationMinutes": { "type": "integer", "description": "Workout duration in minutes" },
+        "completedAtLabel": { "type": "string", "description": "Display completion timestamp" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["uid", "dayTitle", "durationMinutes", "createdAt"]
+    },
+    "CheckInRecord": {
+      "title": "CheckInRecord",
+      "description": "Daily check-in record under a user's subcollection.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "dateLabel": { "type": "string", "description": "Date label" },
+        "weightKg": { "type": "number", "description": "Recorded weight in kg" },
+        "waterGlasses": { "type": "integer", "description": "Water glasses count" },
+        "sleepHours": { "type": "number", "description": "Sleep duration in hours" },
+        "energyLevel": { "type": "integer", "description": "Energy level 1-5" },
+        "adheredToPlan": { "type": "boolean", "description": "Whether user adhered to plan" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["uid", "dateLabel", "weightKg", "createdAt"]
+    },
+    "TrainerClientRecord": {
+      "title": "TrainerClientRecord",
+      "description": "Real client managed by a Personal Trainer or Admin.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "Trainer Firebase Auth UID" },
+        "name": { "type": "string", "description": "Client name" },
+        "studentCode": { "type": "string", "description": "Student code" },
+        "goal": { "type": "string", "description": "Client training goal" },
+        "currentWeightKg": { "type": "number", "description": "Client weight in kg" },
+        "targetWeightKg": { "type": "number", "description": "Client target weight in kg" },
+        "adherencePercent": { "type": "integer", "description": "Adherence percent" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["ownerUid", "name", "studentCode", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserAccount",
+      "description": "User profile document owned by userId or readable by verified system admin"
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": "WorkoutLog",
+      "description": "Completed workout logs owned by userId"
+    },
+    "/users/{userId}/checkins/{checkInId}": {
+      "schema": "CheckInRecord",
+      "description": "Daily check-in entries owned by userId"
+    },
+    "/users/{userId}/clients/{clientId}": {
+      "schema": "TrainerClientRecord",
+      "description": "Trainer-managed real client records owned by userId"
+    }
+  }
+}

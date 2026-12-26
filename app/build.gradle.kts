@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.util.Properties
 
 plugins {
   alias(libs.plugins.android.application)
@@ -20,6 +21,39 @@ android {
     versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    val envProps = Properties().apply {
+      val envExample = rootProject.file(".env.example")
+      if (envExample.exists()) envExample.inputStream().use { load(it) }
+      val envFile = rootProject.file(".env")
+      if (envFile.exists()) envFile.inputStream().use { load(it) }
+    }
+    listOf(
+      "STRIPE_CHECKOUT_API_URL",
+      "STRIPE_PAYMENT_LINK_PRO_MONTHLY",
+      "STRIPE_PAYMENT_LINK_PRO_ANNUAL",
+      "STRIPE_PAYMENT_LINK_TRAINER_MONTHLY"
+    ).forEach { key ->
+      val raw = (System.getenv(key) ?: envProps.getProperty(key)).orEmpty().trim()
+      val unwrapped = if (raw.length >= 2 && raw.startsWith("\"") && raw.endsWith("\"")) {
+        raw.substring(1, raw.length - 1)
+      } else {
+        raw
+      }
+      val sanitized = if (
+        unwrapped.startsWith("https://", ignoreCase = true) &&
+        !unwrapped.contains("sk_live_") &&
+        !unwrapped.contains("rk_live_") &&
+        !unwrapped.contains("sk_test_") &&
+        !unwrapped.contains("rk_test_")
+      ) {
+        unwrapped
+      } else {
+        ""
+      }
+      val escaped = sanitized.replace("\\", "\\\\").replace("\"", "\\\"")
+      buildConfigField("String", key, "\"$escaped\"")
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -76,6 +110,10 @@ secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  ignoreList.add("STRIPE_CHECKOUT_API_URL")
+  ignoreList.add("STRIPE_PAYMENT_LINK_PRO_MONTHLY")
+  ignoreList.add("STRIPE_PAYMENT_LINK_PRO_ANNUAL")
+  ignoreList.add("STRIPE_PAYMENT_LINK_TRAINER_MONTHLY")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
@@ -108,8 +146,7 @@ dependencies {
   implementation(libs.coil.compose)
   implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
-  // Uncomment to use Firestore:
-  // implementation(libs.firebase.firestore)
+  implementation(libs.firebase.firestore)
 
   // Uncomment ALL FOUR of the following dependencies together to use Firebase Auth and Google
   // Sign-In via Credential Manager:
