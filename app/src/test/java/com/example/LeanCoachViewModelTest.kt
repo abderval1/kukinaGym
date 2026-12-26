@@ -8,18 +8,27 @@ import com.example.data.AppAccent
 import com.example.data.BmiResult
 import com.example.data.EquipmentLocation
 import com.example.data.ExerciseCatalog
+import com.example.data.FoodCategory
+import com.example.data.NutritionCatalog
 import com.example.data.OnboardingState
+import com.example.data.OutdoorActivityType
+import com.example.data.OutdoorSession
 import com.example.data.PaymentStatus
 import com.example.data.PaywallMode
 import com.example.data.RevenueModel
 import com.example.data.SubscriptionStatus
 import com.example.data.SubscriptionTier
+import com.example.data.TrackPoint
 import com.example.data.TrainingGoal
 import com.example.data.TrainingMethod
+import com.example.data.WorkoutModality
+import com.example.data.WorkoutProgramCatalog
 import com.example.i18n.AppLanguage
 import com.example.i18n.Strings
 import com.example.ui.AppScreen
 import com.example.ui.LeanCoachViewModel
+import com.example.util.OutdoorTrackVideoExporter
+import com.example.util.Track3DProjector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -370,5 +379,79 @@ class LeanCoachViewModelTest {
         vm.openPaywall(PaywallMode.MANAGE)
         assertEquals(AppScreen.SUBSCRIPTION, vm.currentScreen.value)
         assertEquals(PaywallMode.MANAGE, vm.paywallMode.value)
+    }
+
+    @Test
+    fun expandedWorkoutModalitiesPlansExercisesAndNutrition_workCorrectly() {
+        assertTrue(ExerciseCatalog.allExercises.size >= 40)
+        assertEquals(8, WorkoutModality.entries.size)
+        assertTrue(WorkoutProgramCatalog.workoutPlans.size >= 10)
+        assertTrue(NutritionCatalog.allRecipes.size >= 25)
+        assertTrue(NutritionCatalog.foodSuggestionGroups.size >= 5)
+        assertTrue(NutritionCatalog.allRecipes.any { it.category == FoodCategory.SMOOTHIES })
+        assertTrue(NutritionCatalog.allRecipes.any { it.category == FoodCategory.FRUITS })
+
+        val vm = LeanCoachViewModel(app)
+        vm.selectWorkoutModality(WorkoutModality.CALISTHENICS)
+        assertEquals(WorkoutModality.CALISTHENICS, vm.onboardingState.value.modality)
+        assertTrue(vm.workouts.value.isNotEmpty())
+
+        val preset = WorkoutProgramCatalog.workoutPlans.first { it.modality == WorkoutModality.COMBAT_BOXING }
+        vm.applyWorkoutPlanPreset(preset)
+        assertEquals(preset.id, vm.onboardingState.value.selectedPlanId)
+        assertEquals(WorkoutModality.COMBAT_BOXING, vm.onboardingState.value.modality)
+        assertEquals(preset.recommendedDays, vm.workouts.value.size)
+
+        val mealsBefore = vm.meals.value.size
+        val smoothie = NutritionCatalog.allRecipes.first { it.category == FoodCategory.SMOOTHIES }
+        vm.addMealToTodayPlan(smoothie)
+        assertEquals(mealsBefore + 1, vm.meals.value.size)
+        assertEquals(smoothie.title, vm.meals.value.last().title)
+    }
+
+    @Test
+    fun outdoorGpsTrackingAnd3DSerialization_workCorrectly() {
+        val samplePoints = listOf(
+            TrackPoint(38.7071, -9.1365, 12.0, 0L, 3.2f),
+            TrackPoint(38.7095, -9.1332, 18.0, 45_000L, 3.3f),
+            TrackPoint(38.7120, -9.1298, 25.0, 90_000L, 3.4f)
+        )
+        val encoded = OutdoorSession.serializePoints(samplePoints)
+        val decoded = OutdoorSession.deserializePoints(encoded)
+        assertEquals(samplePoints.size, decoded.size)
+        assertEquals(samplePoints[1].lat, decoded[1].lat, 0.00001)
+        assertEquals(samplePoints[2].altitudeM, decoded[2].altitudeM, 0.1)
+
+        val dist = Track3DProjector.haversineMeters(samplePoints[0], samplePoints[1])
+        assertTrue(dist in 350f..450f)
+
+        val vm = LeanCoachViewModel(app)
+        assertTrue(vm.outdoorSessions.value.isEmpty())
+        vm.selectOutdoorActivityType(OutdoorActivityType.WALK)
+        assertEquals(OutdoorActivityType.WALK, vm.liveOutdoor.value.activityType)
+
+        vm.startOutdoorTracking(OutdoorActivityType.WALK)
+        assertTrue(vm.liveOutdoor.value.isTracking)
+        vm.onOutdoorLocationFix(38.7071, -9.1365, 10.0, 2.0f)
+        vm.onOutdoorLocationFix(38.7077, -9.1359, 13.0, 2.1f)
+        vm.onOutdoorLocationFix(38.7083, -9.1353, 16.0, 2.2f)
+        vm.onOutdoorLocationFix(38.7089, -9.1347, 19.0, 2.2f)
+        vm.onOutdoorLocationFix(38.7095, -9.1341, 22.0, 2.1f)
+        vm.onOutdoorLocationFix(38.7101, -9.1335, 25.0, 2.2f)
+        vm.tickOutdoorTimer()
+        vm.tickOutdoorTimer()
+        assertEquals(6, vm.liveOutdoor.value.points.size)
+        assertTrue(vm.liveOutdoor.value.distanceMeters > 350f)
+
+        val saved = vm.finishOutdoorTracking()
+        assertNotNull(saved)
+        assertFalse(vm.liveOutdoor.value.isTracking)
+        assertEquals(OutdoorActivityType.WALK, saved!!.activityType)
+
+        val pngFile = OutdoorTrackVideoExporter.generate3DTrackSnapshotPng(app, saved, 0xFFF97316.toInt())
+        assertNotNull(pngFile)
+        val uri = OutdoorTrackVideoExporter.safeFileProviderUri(app, pngFile!!)
+        assertNotNull(uri)
+        assertTrue(uri.toString().contains("fileprovider"))
     }
 }

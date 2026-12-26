@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import com.example.data.ExerciseCatalog
 import com.example.data.ExerciseItem
 import com.example.data.MuscleGroup
+import com.example.data.WorkoutModality
+import com.example.data.WorkoutPlanPreset
+import com.example.data.WorkoutProgramCatalog
 import com.example.i18n.AppStrings
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -266,19 +269,41 @@ fun SwapExerciseDialog(
 @Composable
 fun ExerciseLibraryDialog(
     strings: AppStrings,
+    onAddExercise: ((ExerciseItem) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     var selectedGroup by remember { mutableStateOf<MuscleGroup?>(null) }
-    val filtered = remember(selectedGroup) {
-        if (selectedGroup == null) ExerciseCatalog.allExercises
-        else ExerciseCatalog.allExercises.filter { it.muscleGroup == selectedGroup }
+    var searchQuery by remember { mutableStateOf("") }
+    val filtered = remember(selectedGroup, searchQuery) {
+        ExerciseCatalog.allExercises.filter { ex ->
+            val groupMatch = selectedGroup == null || ex.muscleGroup == selectedGroup
+            val q = searchQuery.trim()
+            val textMatch = q.isBlank() ||
+                ex.name.contains(q, ignoreCase = true) ||
+                ex.description.contains(q, ignoreCase = true) ||
+                ex.modality.labelPt.contains(q, ignoreCase = true)
+            groupMatch && textMatch
+        }
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(strings.libraryTitle, fontWeight = FontWeight.Bold) },
+        title = {
+            Column {
+                Text("${strings.libraryTitle} (${ExerciseCatalog.allExercises.size})", fontWeight = FontWeight.Bold)
+                Text("Filtra por grupo ou pesquisa exercícios", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = { Text("Pesquisar exercício ou modalidade") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -286,7 +311,8 @@ fun ExerciseLibraryDialog(
                     Surface(
                         onClick = { selectedGroup = null },
                         shape = CircleShape,
-                        color = if (selectedGroup == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                        color = if (selectedGroup == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Text(
                             "Todos",
@@ -300,7 +326,8 @@ fun ExerciseLibraryDialog(
                         Surface(
                             onClick = { selectedGroup = group },
                             shape = CircleShape,
-                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.minimumInteractiveComponentSize()
                         ) {
                             Text(
                                 group.labelPt,
@@ -312,7 +339,7 @@ fun ExerciseLibraryDialog(
                     }
                 }
                 LazyColumn(
-                    modifier = Modifier.heightIn(max = 360.dp),
+                    modifier = Modifier.heightIn(max = 340.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(filtered, key = { it.id }) { ex ->
@@ -321,17 +348,25 @@ fun ExerciseLibraryDialog(
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(ex.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Text(ex.muscleGroup.labelPt, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    Text(ex.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    MinimalPill(text = ex.muscleGroup.labelPt)
                                 }
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Text("${ex.modality.labelPt} • ${ex.sets}x ${ex.reps} • ${ex.equipmentHint.labelPt}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 Text(ex.cues.joinToString(" • "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("Evitar: ${ex.commonError}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                if (onAddExercise != null) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        TextButton(onClick = { onAddExercise(ex) }) {
+                                            Text("+ Adicionar ao treino", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -340,6 +375,92 @@ fun ExerciseLibraryDialog(
         },
         confirmButton = {
             Button(onClick = onDismiss, shape = RoundedCornerShape(12.dp)) { Text(strings.doneBtn) }
+        }
+    )
+}
+
+@Composable
+fun WorkoutPlansAndModalitiesDialog(
+    currentModality: WorkoutModality,
+    currentPlanId: String,
+    onSelectModality: (WorkoutModality) -> Unit,
+    onSelectPlan: (WorkoutPlanPreset) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var filterModality by remember { mutableStateOf<WorkoutModality?>(null) }
+    val plans = remember(filterModality) {
+        if (filterModality == null) WorkoutProgramCatalog.workoutPlans
+        else WorkoutProgramCatalog.workoutPlans.filter { it.modality == filterModality }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("Planos & Modalidades", fontWeight = FontWeight.Bold)
+                Text("Escolhe uma modalidade ou ativa um programa completo", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Modalidades de Treino", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    WorkoutModality.entries.forEach { mod ->
+                        val active = currentModality == mod || filterModality == mod
+                        Surface(
+                            onClick = {
+                                filterModality = if (filterModality == mod) null else mod
+                                onSelectModality(mod)
+                            },
+                            shape = CircleShape,
+                            color = if (currentModality == mod) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text(
+                                text = mod.labelPt,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (currentModality == mod) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+                Text("Planos Prontos (${plans.size})", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 330.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(plans, key = { it.id }) { plan ->
+                        val isCurrent = currentPlanId == plan.id
+                        Surface(
+                            onClick = {
+                                onSelectPlan(plan)
+                                onDismiss()
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = BorderStroke(1.dp, if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(plan.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    MinimalPill(text = "${plan.recommendedDays}x/sem • ${plan.durationMinutes}m")
+                                }
+                                Text("${plan.modality.labelPt} • ${plan.level.labelPt}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                Text(plan.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss, shape = RoundedCornerShape(12.dp)) { Text("Fechar") }
         }
     )
 }

@@ -41,6 +41,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
@@ -160,15 +162,23 @@ fun LeanCoachBottomBar(
             selected = currentScreen == AppScreen.WORKOUT_PLAYER,
             onClick = { onNavigate(AppScreen.WORKOUT_PLAYER) },
             icon = { Icon(if (currentScreen == AppScreen.WORKOUT_PLAYER) Icons.Filled.FitnessCenter else Icons.Outlined.FitnessCenter, contentDescription = strings.navWorkout) },
-            label = { Text(strings.navWorkout, style = MaterialTheme.typography.labelSmall) },
+            label = { Text(strings.navWorkout, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
             colors = itemColors,
             modifier = Modifier.testTag("nav_workout")
+        )
+        NavigationBarItem(
+            selected = currentScreen == AppScreen.OUTDOOR_TRACKER,
+            onClick = { onNavigate(AppScreen.OUTDOOR_TRACKER) },
+            icon = { Icon(if (currentScreen == AppScreen.OUTDOOR_TRACKER) Icons.AutoMirrored.Filled.DirectionsRun else Icons.AutoMirrored.Outlined.DirectionsRun, contentDescription = "GPS") },
+            label = { Text("GPS", style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+            colors = itemColors,
+            modifier = Modifier.testTag("nav_outdoor")
         )
         NavigationBarItem(
             selected = currentScreen == AppScreen.MEAL_PLAN,
             onClick = { onNavigate(AppScreen.MEAL_PLAN) },
             icon = { Icon(if (currentScreen == AppScreen.MEAL_PLAN) Icons.Filled.Restaurant else Icons.Outlined.Restaurant, contentDescription = strings.navMeals) },
-            label = { Text(strings.navMeals, style = MaterialTheme.typography.labelSmall) },
+            label = { Text(strings.navMeals, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
             colors = itemColors,
             modifier = Modifier.testTag("nav_meals")
         )
@@ -176,7 +186,7 @@ fun LeanCoachBottomBar(
             selected = currentScreen == AppScreen.PROGRESS,
             onClick = { onNavigate(AppScreen.PROGRESS) },
             icon = { Icon(if (currentScreen == AppScreen.PROGRESS) Icons.Filled.Timeline else Icons.Outlined.Timeline, contentDescription = strings.navProgress) },
-            label = { Text(strings.navProgress, style = MaterialTheme.typography.labelSmall) },
+            label = { Text(strings.navProgress, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
             colors = itemColors,
             modifier = Modifier.testTag("nav_progress")
         )

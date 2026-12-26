@@ -14,6 +14,26 @@ enum class TrainingGoal(val labelPt: String) {
     MOBILITY("Mobilidade e Saúde")
 }
 
+enum class WorkoutModality(val labelPt: String, val subtitlePt: String) {
+    STRENGTH_GYM("Musculação", "Força, hipertrofia e carga progressiva"),
+    HIIT("HIIT / Queima", "Intervalos intensos e gasto calórico alto"),
+    CALISTHENICS("Calistenia", "Controlo corporal, barras e força relativa"),
+    CROSS_TRAINING("Funcional / Cross", "Circuitos metabólicos e potência total"),
+    GLUTES_CORE("Glúteos & Core", "Foco em cadeia posterior e abdómen"),
+    PILATES_YOGA("Pilates & Yoga", "Postura, respiração e mobilidade profunda"),
+    RUNNING_CARDIO("Corrida & Cardio", "Resistência aeróbica e reforço articular"),
+    COMBAT_BOXING("Boxe & Agilidade", "Coordenação, velocidade e guarda")
+}
+
+enum class FoodCategory(val labelPt: String) {
+    BREAKFAST("Pequeno-Almoço"),
+    LUNCH_DINNER("Almoço & Jantar"),
+    SNACKS("Snacks"),
+    SMOOTHIES("Batidos & Shakes"),
+    FRUITS("Frutas & Bowls"),
+    PRE_POST_WORKOUT("Pré & Pós-Treino")
+}
+
 enum class EquipmentLocation(val labelPt: String) {
     FULL_GYM("Ginásio completo"),
     HOME_BODYWEIGHT("Casa (só peso corporal)"),
@@ -161,7 +181,22 @@ data class OnboardingState(
     val limitations: String = "Nenhuma",
     val availableTimeMinutes: Int = 30,
     val selectedPeriodizationWeek: Int = 1,
-    val programWeeks: Int = 12
+    val programWeeks: Int = 12,
+    val modality: WorkoutModality = WorkoutModality.STRENGTH_GYM,
+    val selectedPlanId: String = "plan_custom"
+)
+
+data class WorkoutPlanPreset(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val modality: WorkoutModality,
+    val goal: TrainingGoal,
+    val recommendedDays: Int,
+    val durationMinutes: Int,
+    val level: ExperienceLevel,
+    val equipmentHint: EquipmentLocation,
+    val tags: List<String> = emptyList()
 )
 
 data class ExerciseItem(
@@ -182,7 +217,8 @@ data class ExerciseItem(
     val suggestedWeightKg: Float = 0f,
     val cadence: String = "3-1-2",
     val method: TrainingMethod = TrainingMethod.NORMAL,
-    val customVideoUri: String? = null
+    val customVideoUri: String? = null,
+    val modality: WorkoutModality = WorkoutModality.STRENGTH_GYM
 )
 
 data class WorkoutDay(
@@ -204,7 +240,23 @@ data class MealItem(
     val prepMinutes: Int = 10,
     val ingredients: List<String>,
     val instructions: String,
-    val isCompleted: Boolean = false
+    val isCompleted: Boolean = false,
+    val category: FoodCategory = FoodCategory.LUNCH_DINNER,
+    val tags: List<String> = emptyList()
+)
+
+data class FoodSuggestionItem(
+    val name: String,
+    val portion: String,
+    val benefit: String,
+    val timing: String
+)
+
+data class FoodSuggestionGroup(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val items: List<FoodSuggestionItem>
 )
 
 data class MacroTarget(
@@ -335,3 +387,70 @@ data class BmiResult(
         }
     }
 }
+
+enum class OutdoorActivityType(val labelPt: String, val metValue: Float) {
+    RUN("Corrida", 9.8f),
+    WALK("Caminhada", 3.8f),
+    HIKE("Caminhada Rápida", 5.2f),
+    TRAIL("Trilho / Montanha", 7.5f),
+    CYCLING("Ciclismo", 7.5f)
+}
+
+data class TrackPoint(
+    val lat: Double,
+    val lng: Double,
+    val altitudeM: Double = 0.0,
+    val timestampMs: Long = 0L,
+    val speedMps: Float = 0f
+)
+
+data class OutdoorSession(
+    val id: Long = 0L,
+    val activityType: OutdoorActivityType,
+    val title: String,
+    val distanceMeters: Float,
+    val durationSeconds: Int,
+    val avgPaceSecPerKm: Int,
+    val elevationGainM: Float,
+    val calories: Int,
+    val dateLabel: String,
+    val points: List<TrackPoint>,
+    val timestampMs: Long = System.currentTimeMillis()
+) {
+    val distanceKm: Float get() = distanceMeters / 1000f
+
+    fun formattedDuration(): String {
+        val h = durationSeconds / 3600
+        val m = (durationSeconds % 3600) / 60
+        val s = durationSeconds % 60
+        return if (h > 0) String.format("%d:%02d:%02d", h, m, s) else String.format("%02d:%02d", m, s)
+    }
+
+    fun formattedPace(): String {
+        if (avgPaceSecPerKm <= 0 || distanceMeters < 50f) return "--'--\""
+        val min = avgPaceSecPerKm / 60
+        val sec = avgPaceSecPerKm % 60
+        return String.format("%d'%02d\"/km", min, sec)
+    }
+
+    companion object {
+        fun serializePoints(points: List<TrackPoint>): String =
+            points.joinToString(";") { p ->
+                "${p.lat},${p.lng},${p.altitudeM},${p.timestampMs},${p.speedMps}"
+            }
+
+        fun deserializePoints(raw: String): List<TrackPoint> =
+            raw.split(";")
+                .mapNotNull { token ->
+                    val parts = token.split(",")
+                    if (parts.size < 2) return@mapNotNull null
+                    val lat = parts[0].toDoubleOrNull() ?: return@mapNotNull null
+                    val lng = parts[1].toDoubleOrNull() ?: return@mapNotNull null
+                    val alt = parts.getOrNull(2)?.toDoubleOrNull() ?: 0.0
+                    val ts = parts.getOrNull(3)?.toLongOrNull() ?: 0L
+                    val spd = parts.getOrNull(4)?.toFloatOrNull() ?: 0f
+                    TrackPoint(lat, lng, alt, ts, spd)
+                }
+    }
+}
+

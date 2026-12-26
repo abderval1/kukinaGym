@@ -88,6 +88,7 @@ import com.example.ui.components.LeanCoachBottomBar
 import com.example.ui.components.MinimalPill
 import com.example.ui.components.SwapExerciseDialog
 import com.example.ui.components.WorkoutCalculatorsDialog
+import com.example.ui.components.WorkoutPlansAndModalitiesDialog
 import com.example.ui.components.triggerRestCompleteAlert
 import com.example.ui.theme.SemanticColors
 import com.example.util.MediaAndHealthHelper
@@ -145,6 +146,7 @@ fun WorkoutScreen(viewModel: LeanCoachViewModel) {
     // Tool dialogs
     var showCalculators by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
+    var showPlansModalities by remember { mutableStateOf(false) }
     var swapTargetIndex by remember { mutableStateOf<Int?>(null) }
 
     val exercise = workout?.exercises?.getOrNull(currentExerciseIndex)
@@ -301,6 +303,27 @@ fun WorkoutScreen(viewModel: LeanCoachViewModel) {
             }
 
             if (workout == null) return@Column
+
+            // Active Modality & Ready-to-Use Workout Plans Switcher
+            Surface(
+                onClick = { showPlansModalities = true },
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth().testTag("open_plans_modalities_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Modalidade: ${onboarding.modality.labelPt}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("Toca para trocar modalidade ou escolher entre 10 planos prontos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    MinimalPill(text = "Planos", containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
+                }
+            }
 
             // Celebratory Personal Record (PR) Banner
             if (prBanner != null) {
@@ -849,7 +872,32 @@ fun WorkoutScreen(viewModel: LeanCoachViewModel) {
     }
 
     if (showLibrary) {
-        ExerciseLibraryDialog(strings = strings, onDismiss = { showLibrary = false })
+        ExerciseLibraryDialog(
+            strings = strings,
+            onAddExercise = { ex ->
+                viewModel.addExerciseToTodayWorkout(ex)
+                showLibrary = false
+            },
+            onDismiss = { showLibrary = false }
+        )
+    }
+
+    if (showPlansModalities) {
+        WorkoutPlansAndModalitiesDialog(
+            currentModality = onboarding.modality,
+            currentPlanId = onboarding.selectedPlanId,
+            onSelectModality = { mod ->
+                viewModel.selectWorkoutModality(mod)
+                currentExerciseIndex = 0
+                currentSet = 1
+            },
+            onSelectPlan = { plan ->
+                viewModel.applyWorkoutPlanPreset(plan)
+                currentExerciseIndex = 0
+                currentSet = 1
+            },
+            onDismiss = { showPlansModalities = false }
+        )
     }
 
     val swapIdx = swapTargetIndex

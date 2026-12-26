@@ -2,7 +2,7 @@ package com.example.data
 
 object ExerciseCatalog {
     val allExercises: List<ExerciseItem> = listOf(
-        // LEGS
+        // LEGS & GLUTES
         ExerciseItem(
             id = "ex_squat",
             name = "Agachamento Livre",
@@ -13,8 +13,9 @@ object ExerciseCatalog {
             commonError = "Deixar os joelhos cair para dentro ou arredondar a lombar.",
             tempoSeconds = 45, visual = ExerciseVisual.SQUAT,
             videoSearchQuery = "agachamento livre execucao correta",
-            swapIds = listOf("ex_goblet_squat", "ex_lunge", "ex_leg_press"),
-            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT
+            swapIds = listOf("ex_goblet_squat", "ex_lunge", "ex_leg_press", "ex_bulgarian_squat"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.CALISTHENICS
         ),
         ExerciseItem(
             id = "ex_goblet_squat",
@@ -27,7 +28,8 @@ object ExerciseCatalog {
             tempoSeconds = 45, visual = ExerciseVisual.SQUAT,
             videoSearchQuery = "agachamento goblet halter",
             swapIds = listOf("ex_squat", "ex_lunge", "ex_leg_press"),
-            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
         ),
         ExerciseItem(
             id = "ex_leg_press",
@@ -40,7 +42,8 @@ object ExerciseCatalog {
             tempoSeconds = 50, visual = ExerciseVisual.SQUAT,
             videoSearchQuery = "leg press 45 execucao correta",
             swapIds = listOf("ex_squat", "ex_goblet_squat", "ex_lunge"),
-            equipmentHint = EquipmentLocation.FULL_GYM
+            equipmentHint = EquipmentLocation.FULL_GYM,
+            modality = WorkoutModality.STRENGTH_GYM
         ),
         ExerciseItem(
             id = "ex_lunge",
@@ -52,8 +55,51 @@ object ExerciseCatalog {
             commonError = "Dar passo muito curto colocando pressão no joelho da frente.",
             tempoSeconds = 45, visual = ExerciseVisual.SQUAT,
             videoSearchQuery = "afundo reverso postura correta",
-            swapIds = listOf("ex_squat", "ex_glute_bridge", "ex_goblet_squat"),
-            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT
+            swapIds = listOf("ex_squat", "ex_glute_bridge", "ex_bulgarian_squat"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.GLUTES_CORE
+        ),
+        ExerciseItem(
+            id = "ex_bulgarian_squat",
+            name = "Agachamento Búlgaro",
+            muscleGroup = MuscleGroup.LEGS,
+            sets = 3, reps = "10", restSeconds = 60,
+            description = "Com o pé de trás apoiado num banco, desce verticalmente focando quadríceps e glúteos.",
+            cues = listOf("Tronco firme", "Joelho alinhado", "Empurra com o calcanhar"),
+            commonError = "Deixar o joelho da frente rodar para dentro.",
+            tempoSeconds = 50, visual = ExerciseVisual.SQUAT,
+            videoSearchQuery = "agachamento bulgaro execucao",
+            swapIds = listOf("ex_lunge", "ex_goblet_squat", "ex_squat"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.GLUTES_CORE
+        ),
+        ExerciseItem(
+            id = "ex_rdl",
+            name = "Stiff / Peso Morto Romeno",
+            muscleGroup = MuscleGroup.LEGS,
+            sets = 4, reps = "10", restSeconds = 75,
+            description = "Empurra a anca para trás com joelhos semiflecionados sentindo alongar os posteriores.",
+            cues = listOf("Barra/halter rente às coxas", "Coluna neutra", "Contrai glúteo ao subir"),
+            commonError = "Arredondar as costas ao descer demais.",
+            tempoSeconds = 50, visual = ExerciseVisual.SQUAT,
+            videoSearchQuery = "stiff peso morto romeno halteres",
+            swapIds = listOf("ex_glute_bridge", "ex_hip_thrust", "ex_sumo_squat"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
+        ),
+        ExerciseItem(
+            id = "ex_hip_thrust",
+            name = "Elevação Pélvica (Hip Thrust)",
+            muscleGroup = MuscleGroup.LEGS,
+            sets = 4, reps = "12", restSeconds = 65,
+            description = "Apoia as escápulas no banco e eleva a anca com pausa de 1s no pico de contração.",
+            cues = listOf("Queixo recolhido", "Canelas verticais no topo", "Glúteos contraídos"),
+            commonError = "Empurrar com a lombar hiperestendendo a coluna.",
+            tempoSeconds = 45, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "hip thrust elevacao pelvica correta",
+            swapIds = listOf("ex_glute_bridge", "ex_rdl", "ex_sumo_squat"),
+            equipmentHint = EquipmentLocation.FULL_GYM,
+            modality = WorkoutModality.GLUTES_CORE
         ),
         ExerciseItem(
             id = "ex_glute_bridge",
@@ -65,9 +111,39 @@ object ExerciseCatalog {
             commonError = "Arquear demais a lombar em vez de ativar os glúteos.",
             tempoSeconds = 40, visual = ExerciseVisual.PLANK,
             videoSearchQuery = "ponte de gluteos execucao correta",
-            swapIds = listOf("ex_lunge", "ex_squat"),
-            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT
+            swapIds = listOf("ex_hip_thrust", "ex_lunge", "ex_squat"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.GLUTES_CORE
         ),
+        ExerciseItem(
+            id = "ex_sumo_squat",
+            name = "Agachamento Sumo",
+            muscleGroup = MuscleGroup.LEGS,
+            sets = 3, reps = "14", restSeconds = 55,
+            description = "Pés mais afastados e pontas rodadas para fora, ativando adutores e glúteos.",
+            cues = listOf("Joelhos seguem a ponta do pé", "Tronco direito", "Controlo em baixo"),
+            commonError = "Fechar os joelhos para dentro na subida.",
+            tempoSeconds = 45, visual = ExerciseVisual.SQUAT,
+            videoSearchQuery = "agachamento sumo postura",
+            swapIds = listOf("ex_goblet_squat", "ex_squat", "ex_glute_bridge"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.GLUTES_CORE
+        ),
+        ExerciseItem(
+            id = "ex_calf_raise",
+            name = "Elevação de Gémeos em Pé",
+            muscleGroup = MuscleGroup.LEGS,
+            sets = 3, reps = "18", restSeconds = 35,
+            description = "Sobe até à ponta dos pés segurando 1 segundo no topo e desce alongando.",
+            cues = listOf("Amplitude total", "Sem saltitar", "Tornozelos firmes"),
+            commonError = "Fazer repetições curtas e rápidas demais.",
+            tempoSeconds = 35, visual = ExerciseVisual.FLOW,
+            videoSearchQuery = "elevacao de gemeos panturrilha",
+            swapIds = listOf("ex_squat", "ex_glute_bridge"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.RUNNING_CARDIO
+        ),
+
         // CORE
         ExerciseItem(
             id = "ex_plank",
@@ -79,8 +155,9 @@ object ExerciseCatalog {
             commonError = "Deixar a bacia cair ou subir o quadril demasiado.",
             tempoSeconds = 40, visual = ExerciseVisual.PLANK,
             videoSearchQuery = "prancha abdominal postura correta",
-            swapIds = listOf("ex_side_plank", "ex_dead_bug", "ex_mountain_climber"),
-            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT
+            swapIds = listOf("ex_side_plank", "ex_dead_bug", "ex_shoulder_tap"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.GLUTES_CORE
         ),
         ExerciseItem(
             id = "ex_side_plank",
@@ -92,8 +169,9 @@ object ExerciseCatalog {
             commonError = "Rodar o tronco para a frente durante a sustentação.",
             tempoSeconds = 30, visual = ExerciseVisual.PLANK,
             videoSearchQuery = "prancha lateral iniciante",
-            swapIds = listOf("ex_plank", "ex_dead_bug"),
-            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT
+            swapIds = listOf("ex_plank", "ex_dead_bug", "ex_russian_twist"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.PILATES_YOGA
         ),
         ExerciseItem(
             id = "ex_dead_bug",
@@ -105,9 +183,81 @@ object ExerciseCatalog {
             commonError = "Perder contacto da lombar com o chão ao baixar a perna.",
             tempoSeconds = 40, visual = ExerciseVisual.PLANK,
             videoSearchQuery = "dead bug abdominal execucao",
-            swapIds = listOf("ex_plank", "ex_side_plank"),
-            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT
+            swapIds = listOf("ex_plank", "ex_side_plank", "ex_pilates_hundred"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.PILATES_YOGA
         ),
+        ExerciseItem(
+            id = "ex_bicycle_crunch",
+            name = "Bicicleta Abdominal",
+            muscleGroup = MuscleGroup.CORE,
+            sets = 3, reps = "20", restSeconds = 35,
+            description = "Roda o tronco levando o cotovelo em direção ao joelho oposto sem puxar o pescoço.",
+            cues = listOf("Roda pelos ombros", "Perna oposta esticada", "Ritmo controlado"),
+            commonError = "Puxar a nuca com as mãos em vez de rodar o tronco.",
+            tempoSeconds = 40, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "abdominal bicicleta execucao",
+            swapIds = listOf("ex_russian_twist", "ex_dead_bug", "ex_leg_raise"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.GLUTES_CORE
+        ),
+        ExerciseItem(
+            id = "ex_leg_raise",
+            name = "Elevação de Pernas",
+            muscleGroup = MuscleGroup.CORE,
+            sets = 3, reps = "12", restSeconds = 40,
+            description = "Deitado de costas, eleva as pernas esticadas e desce devagar sem tirar a lombar do chão.",
+            cues = listOf("Mãos ao lado da anca", "Descida lenta 3s", "Abdómen travado"),
+            commonError = "Arquear a lombar ao aproximar os pés do chão.",
+            tempoSeconds = 40, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "elevacao de pernas abdominal",
+            swapIds = listOf("ex_dead_bug", "ex_hollow_hold", "ex_plank"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.CALISTHENICS
+        ),
+        ExerciseItem(
+            id = "ex_shoulder_tap",
+            name = "Prancha Toca-Ombros",
+            muscleGroup = MuscleGroup.CORE,
+            sets = 3, reps = "16", restSeconds = 35,
+            description = "Em prancha alta, toca o ombro oposto mantendo a bacia imóvel como uma mesa.",
+            cues = listOf("Pés ligeiramente afastados", "Anca sem balançar", "Braço de apoio firme"),
+            commonError = "Rodar os quadris para os lados a cada toque.",
+            tempoSeconds = 35, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "prancha toca ombros shoulder taps",
+            swapIds = listOf("ex_plank", "ex_mountain_climber"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.CROSS_TRAINING
+        ),
+        ExerciseItem(
+            id = "ex_russian_twist",
+            name = "Rotação Russa (Oblíquos)",
+            muscleGroup = MuscleGroup.CORE,
+            sets = 3, reps = "20", restSeconds = 35,
+            description = "Sentado com tronco levemente inclinado, gira o peito lado a lado com controlo.",
+            cues = listOf("Coluna alongada", "Olhar acompanha o tronco", "Abdómen ativo"),
+            commonError = "Mover apenas os braços sem rodar o tronco.",
+            tempoSeconds = 35, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "russian twist rotacao russa",
+            swapIds = listOf("ex_side_plank", "ex_bicycle_crunch"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.COMBAT_BOXING
+        ),
+        ExerciseItem(
+            id = "ex_hollow_hold",
+            name = "Hollow Body Hold (Canoa)",
+            muscleGroup = MuscleGroup.CORE,
+            sets = 3, reps = "30", restSeconds = 45,
+            description = "Posição ginástica com lombar pressionada no tapete, ombros elevados e pernas estendidas.",
+            cues = listOf("Zero espaço sob a lombar", "Braços esticados", "Respiração curta e firme"),
+            commonError = "Subir demais o tronco ou perder contacto lombar.",
+            tempoSeconds = 30, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "hollow body hold calistenia",
+            swapIds = listOf("ex_plank", "ex_dead_bug", "ex_leg_raise"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.CALISTHENICS
+        ),
+
         // CHEST
         ExerciseItem(
             id = "ex_pushup",
@@ -119,8 +269,9 @@ object ExerciseCatalog {
             commonError = "Abrir demasiado os cotovelos formando um T.",
             tempoSeconds = 40, visual = ExerciseVisual.PLANK,
             videoSearchQuery = "flexao de bracos correta",
-            swapIds = listOf("ex_db_press", "ex_bench_press"),
-            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT
+            swapIds = listOf("ex_db_press", "ex_bench_press", "ex_diamond_pushup"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.CALISTHENICS
         ),
         ExerciseItem(
             id = "ex_db_press",
@@ -132,8 +283,9 @@ object ExerciseCatalog {
             commonError = "Bater os halteres com força no topo.",
             tempoSeconds = 45, visual = ExerciseVisual.PLANK,
             videoSearchQuery = "supino reto com halteres",
-            swapIds = listOf("ex_pushup", "ex_bench_press"),
-            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS
+            swapIds = listOf("ex_pushup", "ex_bench_press", "ex_incline_db_press"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
         ),
         ExerciseItem(
             id = "ex_bench_press",
@@ -145,9 +297,53 @@ object ExerciseCatalog {
             commonError = "Ressaltar a barra no peito para subir.",
             tempoSeconds = 50, visual = ExerciseVisual.PLANK,
             videoSearchQuery = "supino reto barra execucao",
-            swapIds = listOf("ex_db_press", "ex_pushup"),
-            equipmentHint = EquipmentLocation.FULL_GYM
+            swapIds = listOf("ex_db_press", "ex_pushup", "ex_incline_db_press"),
+            equipmentHint = EquipmentLocation.FULL_GYM,
+            modality = WorkoutModality.STRENGTH_GYM
         ),
+        ExerciseItem(
+            id = "ex_incline_db_press",
+            name = "Supino Inclinado Halteres",
+            muscleGroup = MuscleGroup.CHEST,
+            sets = 3, reps = "10", restSeconds = 65,
+            description = "Banco a 30°–45° para enfatizar a parte superior do peitoral e estabilidade.",
+            cues = listOf("Ombros encaixados no banco", "Antebraços verticais", "Subida firme"),
+            commonError = "Elevar os ombros para as orelhas ao empurrar.",
+            tempoSeconds = 45, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "supino inclinado halteres",
+            swapIds = listOf("ex_db_press", "ex_chest_fly", "ex_pushup"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
+        ),
+        ExerciseItem(
+            id = "ex_chest_fly",
+            name = "Crucifixo com Halteres",
+            muscleGroup = MuscleGroup.CHEST,
+            sets = 3, reps = "12", restSeconds = 50,
+            description = "Abre os braços em arco amplo sentindo o alongamento do peito antes de fechar.",
+            cues = listOf("Leve flexão nos cotovelos", "Movimento de abraço", "Controla a abertura"),
+            commonError = "Descer além da linha do ombro forçando a articulação.",
+            tempoSeconds = 45, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "crucifixo reto halteres",
+            swapIds = listOf("ex_db_press", "ex_incline_db_press"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
+        ),
+        ExerciseItem(
+            id = "ex_diamond_pushup",
+            name = "Flexões Diamante / Fechadas",
+            muscleGroup = MuscleGroup.CHEST,
+            sets = 3, reps = "10", restSeconds = 55,
+            description = "Mãos próximas formando um triângulo para ativar peitoral interno e tríceps.",
+            cues = listOf("Cotovelos para trás", "Corpo alinhado", "Sobe explosivo"),
+            commonError = "Abrir os cotovelos para fora ou curvar a lombar.",
+            tempoSeconds = 40, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "flexao diamante triceps peito",
+            swapIds = listOf("ex_pushup", "ex_bench_dips"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.CALISTHENICS
+        ),
+
         // BACK
         ExerciseItem(
             id = "ex_db_row",
@@ -159,8 +355,23 @@ object ExerciseCatalog {
             commonError = "Dar impulso com a lombar para puxar a carga.",
             tempoSeconds = 45, visual = ExerciseVisual.SQUAT,
             videoSearchQuery = "remada curvada halteres",
-            swapIds = listOf("ex_lat_pulldown", "ex_superman"),
-            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS
+            swapIds = listOf("ex_lat_pulldown", "ex_one_arm_row", "ex_superman"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
+        ),
+        ExerciseItem(
+            id = "ex_one_arm_row",
+            name = "Remada Unilateral (Serrote)",
+            muscleGroup = MuscleGroup.BACK,
+            sets = 3, reps = "12", restSeconds = 50,
+            description = "Apoia uma mão no banco e puxa o haltere em direção à cintura de forma unilateral.",
+            cues = listOf("Coluna paralela ao chão", "Não rodar o tronco", "Alongar no fundo"),
+            commonError = "Puxar em linha reta para o peito em vez de para a anca.",
+            tempoSeconds = 45, visual = ExerciseVisual.SQUAT,
+            videoSearchQuery = "remada serrote unilateral",
+            swapIds = listOf("ex_db_row", "ex_lat_pulldown", "ex_face_pull"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
         ),
         ExerciseItem(
             id = "ex_lat_pulldown",
@@ -172,8 +383,37 @@ object ExerciseCatalog {
             commonError = "Inclinar o corpo excessivamente para trás.",
             tempoSeconds = 45, visual = ExerciseVisual.FLOW,
             videoSearchQuery = "puxada frontal polia execucao",
-            swapIds = listOf("ex_db_row", "ex_superman"),
-            equipmentHint = EquipmentLocation.FULL_GYM
+            swapIds = listOf("ex_db_row", "ex_pullup", "ex_superman"),
+            equipmentHint = EquipmentLocation.FULL_GYM,
+            modality = WorkoutModality.STRENGTH_GYM
+        ),
+        ExerciseItem(
+            id = "ex_pullup",
+            name = "Barra Fixa / Australiana",
+            muscleGroup = MuscleGroup.BACK,
+            sets = 3, reps = "8", restSeconds = 75,
+            description = "Eleva o peito até à barra ativando dorsais e bíceps com controlo total.",
+            cues = listOf("Deprime os ombros", "Core firme", "Desce quase completo"),
+            commonError = "Balançar as pernas (kipping) sem controlo.",
+            tempoSeconds = 45, visual = ExerciseVisual.FLOW,
+            videoSearchQuery = "barra fixa australiana calistenia",
+            swapIds = listOf("ex_lat_pulldown", "ex_db_row", "ex_superman"),
+            equipmentHint = EquipmentLocation.OUTDOOR,
+            modality = WorkoutModality.CALISTHENICS
+        ),
+        ExerciseItem(
+            id = "ex_face_pull",
+            name = "Face Pull Postural",
+            muscleGroup = MuscleGroup.BACK,
+            sets = 3, reps = "15", restSeconds = 45,
+            description = "Puxa a corda ou elástico em direção à testa abrindo os cotovelos para melhorar postura.",
+            cues = listOf("Cotovelos altos", "Aperto entre escápulas", "Pescoço relaxado"),
+            commonError = "Usar peso excessivo e compensar com a lombar.",
+            tempoSeconds = 40, visual = ExerciseVisual.FLOW,
+            videoSearchQuery = "face pull postura ombros",
+            swapIds = listOf("ex_reverse_fly", "ex_superman"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.PILATES_YOGA
         ),
         ExerciseItem(
             id = "ex_superman",
@@ -185,9 +425,11 @@ object ExerciseCatalog {
             commonError = "Forçar o pescoço olhando muito para cima.",
             tempoSeconds = 35, visual = ExerciseVisual.PLANK,
             videoSearchQuery = "exercicio superman lombar",
-            swapIds = listOf("ex_db_row", "ex_lat_pulldown"),
-            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT
+            swapIds = listOf("ex_db_row", "ex_face_pull", "ex_cat_cow"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.PILATES_YOGA
         ),
+
         // SHOULDERS & ARMS
         ExerciseItem(
             id = "ex_shoulder_press",
@@ -199,8 +441,23 @@ object ExerciseCatalog {
             commonError = "Projetar a cabeça à frente no topo do movimento.",
             tempoSeconds = 40, visual = ExerciseVisual.FLOW,
             videoSearchQuery = "desenvolvimento halteres ombro",
-            swapIds = listOf("ex_lateral_raise", "ex_bicep_curl"),
-            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS
+            swapIds = listOf("ex_lateral_raise", "ex_pike_pushup", "ex_front_raise"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
+        ),
+        ExerciseItem(
+            id = "ex_pike_pushup",
+            name = "Pike Push-Up (Ombros)",
+            muscleGroup = MuscleGroup.SHOULDERS,
+            sets = 3, reps = "10", restSeconds = 55,
+            description = "Com a anca elevada em V invertido, desce a cabeça à frente das mãos trabalhando deltóides.",
+            cues = listOf("Corpo em V invertido", "Cotovelos fechados", "Olhar para os pés"),
+            commonError = "Descer a cabeça diretamente entre as mãos como flexão comum.",
+            tempoSeconds = 40, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "pike push up ombros calistenia",
+            swapIds = listOf("ex_shoulder_press", "ex_pushup"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.CALISTHENICS
         ),
         ExerciseItem(
             id = "ex_lateral_raise",
@@ -212,8 +469,37 @@ object ExerciseCatalog {
             commonError = "Encolher os ombros para as orelhas.",
             tempoSeconds = 40, visual = ExerciseVisual.FLOW,
             videoSearchQuery = "elevacao lateral ombros",
-            swapIds = listOf("ex_shoulder_press", "ex_bicep_curl"),
-            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS
+            swapIds = listOf("ex_shoulder_press", "ex_front_raise", "ex_reverse_fly"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
+        ),
+        ExerciseItem(
+            id = "ex_front_raise",
+            name = "Elevação Frontal",
+            muscleGroup = MuscleGroup.SHOULDERS,
+            sets = 3, reps = "12", restSeconds = 45,
+            description = "Eleva os halteres à frente até à altura dos ombros alternada ou simultaneamente.",
+            cues = listOf("Tronco parado", "Controlo na descida", "Punhos neutros"),
+            commonError = "Usar impulso da anca para levantar a carga.",
+            tempoSeconds = 40, visual = ExerciseVisual.FLOW,
+            videoSearchQuery = "elevacao frontal halteres",
+            swapIds = listOf("ex_lateral_raise", "ex_shoulder_press"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
+        ),
+        ExerciseItem(
+            id = "ex_reverse_fly",
+            name = "Crucifixo Inverso",
+            muscleGroup = MuscleGroup.SHOULDERS,
+            sets = 3, reps = "14", restSeconds = 45,
+            description = "Com tronco inclinado, abre os braços para trás fortalecendo deltóide posterior e postura.",
+            cues = listOf("Coluna reta", "Pescoço alinhado", "Sente a parte de trás do ombro"),
+            commonError = "Levantar o tronco a cada repetição.",
+            tempoSeconds = 40, visual = ExerciseVisual.SQUAT,
+            videoSearchQuery = "crucifixo inverso halteres",
+            swapIds = listOf("ex_face_pull", "ex_lateral_raise"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
         ),
         ExerciseItem(
             id = "ex_bicep_curl",
@@ -225,10 +511,54 @@ object ExerciseCatalog {
             commonError = "Usar o balanço das costas para subir o peso.",
             tempoSeconds = 35, visual = ExerciseVisual.FLOW,
             videoSearchQuery = "rosca direta biceps halteres",
-            swapIds = listOf("ex_shoulder_press", "ex_lateral_raise"),
-            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS
+            swapIds = listOf("ex_hammer_curl", "ex_bench_dips"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
         ),
-        // CARDIO & MOBILITY
+        ExerciseItem(
+            id = "ex_hammer_curl",
+            name = "Rosca Martelo",
+            muscleGroup = MuscleGroup.ARMS,
+            sets = 3, reps = "12", restSeconds = 45,
+            description = "Pegada neutra (palmas viradas uma para a outra) trabalhando bíceps e antebraço.",
+            cues = listOf("Sem balanço", "Aperto no topo", "Controlo na descida"),
+            commonError = "Abrir os cotovelos para fora durante a subida.",
+            tempoSeconds = 35, visual = ExerciseVisual.FLOW,
+            videoSearchQuery = "rosca martelo halteres",
+            swapIds = listOf("ex_bicep_curl", "ex_triceps_extension"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
+        ),
+        ExerciseItem(
+            id = "ex_bench_dips",
+            name = "Fundos no Banco (Tríceps)",
+            muscleGroup = MuscleGroup.ARMS,
+            sets = 3, reps = "12", restSeconds = 45,
+            description = "Mãos apoiadas na borda de um banco ou cadeira firme, desce fletindo os cotovelos para trás.",
+            cues = listOf("Costas rente ao banco", "Cotovelos apontam para trás", "Ombros longe das orelhas"),
+            commonError = "Afastar o quadril do banco sobrecarregando o ombro.",
+            tempoSeconds = 40, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "mergulho no banco triceps",
+            swapIds = listOf("ex_triceps_extension", "ex_diamond_pushup"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.CALISTHENICS
+        ),
+        ExerciseItem(
+            id = "ex_triceps_extension",
+            name = "Tríceps Francês / Polia",
+            muscleGroup = MuscleGroup.ARMS,
+            sets = 3, reps = "12", restSeconds = 45,
+            description = "Estende os cotovelos acima da cabeça ou na polia isolando o tríceps.",
+            cues = listOf("Cotovelos apontam para a frente", "Alongamento completo", "Sem mexer os ombros"),
+            commonError = "Abrir os cotovelos para os lados.",
+            tempoSeconds = 40, visual = ExerciseVisual.FLOW,
+            videoSearchQuery = "triceps frances halter execucao",
+            swapIds = listOf("ex_bench_dips", "ex_bicep_curl"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.STRENGTH_GYM
+        ),
+
+        // CARDIO, HIIT, CROSS & BOXE
         ExerciseItem(
             id = "ex_mountain_climber",
             name = "Mountain Climbers",
@@ -239,8 +569,9 @@ object ExerciseCatalog {
             commonError = "Subir demasiado o quadril perdendo o trabalho abdominal.",
             tempoSeconds = 35, visual = ExerciseVisual.PLANK,
             videoSearchQuery = "mountain climber execucao",
-            swapIds = listOf("ex_jumping_jack", "ex_high_knees"),
-            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT
+            swapIds = listOf("ex_jumping_jack", "ex_burpee", "ex_high_knees"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.HIIT
         ),
         ExerciseItem(
             id = "ex_jumping_jack",
@@ -252,8 +583,9 @@ object ExerciseCatalog {
             commonError = "Bater com os calcanhares no chão.",
             tempoSeconds = 45, visual = ExerciseVisual.FLOW,
             videoSearchQuery = "polichinelo sem impacto",
-            swapIds = listOf("ex_mountain_climber", "ex_high_knees"),
-            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT
+            swapIds = listOf("ex_mountain_climber", "ex_high_knees", "ex_skater_jump"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.HIIT
         ),
         ExerciseItem(
             id = "ex_high_knees",
@@ -265,9 +597,82 @@ object ExerciseCatalog {
             commonError = "Inclinar o tronco para trás ao subir o joelho.",
             tempoSeconds = 40, visual = ExerciseVisual.FLOW,
             videoSearchQuery = "corrida estacionaria leve",
-            swapIds = listOf("ex_jumping_jack", "ex_mountain_climber"),
-            equipmentHint = EquipmentLocation.OUTDOOR
+            swapIds = listOf("ex_jumping_jack", "ex_mountain_climber", "ex_jump_rope"),
+            equipmentHint = EquipmentLocation.OUTDOOR,
+            modality = WorkoutModality.RUNNING_CARDIO
         ),
+        ExerciseItem(
+            id = "ex_burpee",
+            name = "Burpees Controlados",
+            muscleGroup = MuscleGroup.CARDIO,
+            sets = 4, reps = "10", restSeconds = 40,
+            description = "Agacha, apoia as mãos, passa à prancha (ou flexão) e retorna com salto leve.",
+            cues = listOf("Core firme na prancha", "Respiração contínua", "Pés firmes ao subir"),
+            commonError = "Deixar a anca cair na descida para prancha.",
+            tempoSeconds = 40, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "burpee adaptado correto",
+            swapIds = listOf("ex_mountain_climber", "ex_thruster", "ex_skater_jump"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.CROSS_TRAINING
+        ),
+        ExerciseItem(
+            id = "ex_thruster",
+            name = "Thruster (Agacha & Empurra)",
+            muscleGroup = MuscleGroup.CARDIO,
+            sets = 4, reps = "12", restSeconds = 45,
+            description = "Agacha com halteres nos ombros e usa o impulso da subida para empurrar acima da cabeça.",
+            cues = listOf("Movimento fluido", "Core travado", "Calcanhares firmes"),
+            commonError = "Empurrar a carga antes de estender as pernas.",
+            tempoSeconds = 45, visual = ExerciseVisual.SQUAT,
+            videoSearchQuery = "thruster halteres cross training",
+            swapIds = listOf("ex_goblet_squat", "ex_burpee", "ex_shoulder_press"),
+            equipmentHint = EquipmentLocation.DUMBBELLS_BANDS,
+            modality = WorkoutModality.CROSS_TRAINING
+        ),
+        ExerciseItem(
+            id = "ex_shadow_boxing",
+            name = "Shadow Boxing (Jab-Cross-Hook)",
+            muscleGroup = MuscleGroup.CARDIO,
+            sets = 4, reps = "60", restSeconds = 30,
+            description = "Combinações rápidas de jab, direto e gancho com movimentação leve de pés e guarda alta.",
+            cues = listOf("Queixo protegido", "Roda a anca no direto", "Expira a cada golpe"),
+            commonError = "Baixar a mão da guarda ao lançar o golpe.",
+            tempoSeconds = 60, visual = ExerciseVisual.FLOW,
+            videoSearchQuery = "treino shadow boxing iniciante",
+            swapIds = listOf("ex_jump_rope", "ex_skater_jump", "ex_high_knees"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.COMBAT_BOXING
+        ),
+        ExerciseItem(
+            id = "ex_jump_rope",
+            name = "Salto à Corda (ou Simulado)",
+            muscleGroup = MuscleGroup.CARDIO,
+            sets = 4, reps = "50", restSeconds = 30,
+            description = "Saltos curtos na ponta dos pés mantendo os cotovelos perto das costelas.",
+            cues = listOf("Punhos rápidos", "Saltos baixos (2-3cm)", "Joelhos macios"),
+            commonError = "Saltar muito alto fatigando rápido as panturrilhas.",
+            tempoSeconds = 50, visual = ExerciseVisual.FLOW,
+            videoSearchQuery = "pular corda tecnica correta",
+            swapIds = listOf("ex_jumping_jack", "ex_high_knees", "ex_shadow_boxing"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.COMBAT_BOXING
+        ),
+        ExerciseItem(
+            id = "ex_skater_jump",
+            name = "Skater Jumps (Patinador)",
+            muscleGroup = MuscleGroup.CARDIO,
+            sets = 3, reps = "30", restSeconds = 30,
+            description = "Salto lateral de uma perna para a outra trabalhando potência, glúteo médio e cardio.",
+            cues = listOf("Aterragem suave", "Joelho estável", "Braços equilibram"),
+            commonError = "Aterrar com o joelho esticado e rígido.",
+            tempoSeconds = 35, visual = ExerciseVisual.SQUAT,
+            videoSearchQuery = "skater jump patinador exercicio",
+            swapIds = listOf("ex_lunge", "ex_jumping_jack"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.HIIT
+        ),
+
+        // MOBILITY, PILATES & YOGA
         ExerciseItem(
             id = "ex_mobility_flow",
             name = "Mobilidade Anca & Coluna",
@@ -278,10 +683,70 @@ object ExerciseCatalog {
             commonError = "Apressar as repetições sem sentir o alongamento.",
             tempoSeconds = 45, visual = ExerciseVisual.FLOW,
             videoSearchQuery = "mobilidade quadril e coluna rotina",
-            swapIds = listOf("ex_dead_bug", "ex_superman"),
-            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT
+            swapIds = listOf("ex_cat_cow", "ex_sun_salutation", "ex_dead_bug"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.PILATES_YOGA
+        ),
+        ExerciseItem(
+            id = "ex_cat_cow",
+            name = "Gato-Vaca & Torção Torácica",
+            muscleGroup = MuscleGroup.MOBILITY,
+            sets = 3, reps = "40", restSeconds = 20,
+            description = "Em quatro apoios, alterna flexão e extensão suave da coluna acompanhando a respiração.",
+            cues = listOf("Inspira abrindo o peito", "Expira arredondando", "Ombros afastados das orelhas"),
+            commonError = "Bloquear a respiração durante as transições.",
+            tempoSeconds = 40, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "yoga gato vaca mobilidade coluna",
+            swapIds = listOf("ex_mobility_flow", "ex_superman"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.PILATES_YOGA
+        ),
+        ExerciseItem(
+            id = "ex_sun_salutation",
+            name = "Saudação ao Sol (Yoga Flow)",
+            muscleGroup = MuscleGroup.MOBILITY,
+            sets = 3, reps = "50", restSeconds = 25,
+            description = "Sequência fluida de extensão, prancha suave, cobra e cão olhando para baixo.",
+            cues = listOf("Transição lenta", "Calcanhares rumo ao tapete", "Respire profundo"),
+            commonError = "Deixar os ombros colapsarem na postura da cobra.",
+            tempoSeconds = 50, visual = ExerciseVisual.FLOW,
+            videoSearchQuery = "saudacao ao sol yoga iniciante",
+            swapIds = listOf("ex_mobility_flow", "ex_cat_cow"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.PILATES_YOGA
+        ),
+        ExerciseItem(
+            id = "ex_pilates_hundred",
+            name = "The Hundred (Pilates Core)",
+            muscleGroup = MuscleGroup.MOBILITY,
+            sets = 2, reps = "45", restSeconds = 25,
+            description = "Sustentação abdominal de Pilates com bombeamento rítmico dos braços e respiração 5-5.",
+            cues = listOf("Inspira 5 tempos", "Expira 5 tempos", "Umbigo para dentro"),
+            commonError = "Tensionar o pescoço em vez do abdómen.",
+            tempoSeconds = 45, visual = ExerciseVisual.PLANK,
+            videoSearchQuery = "pilates the hundred execucao",
+            swapIds = listOf("ex_dead_bug", "ex_hollow_hold"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.PILATES_YOGA
+        ),
+        ExerciseItem(
+            id = "ex_hamstring_stretch",
+            name = "Alongamento Posteriores & Piriforme",
+            muscleGroup = MuscleGroup.MOBILITY,
+            sets = 2, reps = "45", restSeconds = 15,
+            description = "Liberta tensão de glúteos, isquiotibiais e lombar após corrida ou treino de pernas.",
+            cues = listOf("Sem dor aguda", "Expira aprofundando", "30-45s cada lado"),
+            commonError = "Forçar balanços bruscos (efeito mola).",
+            tempoSeconds = 45, visual = ExerciseVisual.FLOW,
+            videoSearchQuery = "alongamento piriforme posteriores",
+            swapIds = listOf("ex_mobility_flow", "ex_cat_cow"),
+            equipmentHint = EquipmentLocation.HOME_BODYWEIGHT,
+            modality = WorkoutModality.RUNNING_CARDIO
         )
     )
+
+    val workoutPlans: List<WorkoutPlanPreset>
+        get() = WorkoutProgramCatalog.workoutPlans
 
     fun byId(id: String): ExerciseItem? = allExercises.firstOrNull { it.id == id }
 
@@ -291,66 +756,10 @@ object ExerciseCatalog {
         return (explicit + sameGroup).distinctBy { it.id }
     }
 
-    fun generateProgram(state: OnboardingState): List<WorkoutDay> {
-        val isGym = state.equipmentLocation == EquipmentLocation.FULL_GYM
-        val isDumbbells = state.equipmentLocation == EquipmentLocation.DUMBBELLS_BANDS
-        val isStrength = state.trainingGoal == TrainingGoal.STRENGTH
-        val isMobility = state.trainingGoal == TrainingGoal.MOBILITY
-        val isHypertrophy = state.trainingGoal == TrainingGoal.HYPERTROPHY
-
-        val setBoost = when {
-            state.experienceLevel == ExperienceLevel.ADVANCED -> 1
-            state.selectedPeriodizationWeek in 9..11 -> 1
-            else -> 0
-        }
-        val repsTarget = when {
-            isStrength -> "6"
-            isHypertrophy -> "10"
-            state.trainingGoal == TrainingGoal.CONDITIONING -> "15"
-            else -> "12"
-        }
-
-        fun adapt(id: String, customReps: String = repsTarget): ExerciseItem {
-            val base = byId(id) ?: allExercises.first()
-            return base.copy(
-                sets = (base.sets + setBoost).coerceIn(2, 5),
-                reps = if (base.muscleGroup == MuscleGroup.CORE || base.muscleGroup == MuscleGroup.CARDIO || base.muscleGroup == MuscleGroup.MOBILITY) base.reps else customReps,
-                restSeconds = if (isStrength) (base.restSeconds + 25).coerceAtMost(120) else base.restSeconds
-            )
-        }
-
-        val chestMain = if (isGym) "ex_bench_press" else if (isDumbbells) "ex_db_press" else "ex_pushup"
-        val legsMain = if (isGym) "ex_leg_press" else if (isDumbbells) "ex_goblet_squat" else "ex_squat"
-        val backMain = if (isGym) "ex_lat_pulldown" else if (isDumbbells) "ex_db_row" else "ex_superman"
-        val shouldersMain = if (isDumbbells || isGym) "ex_shoulder_press" else "ex_mobility_flow"
-        val armsOrCore = if (isDumbbells || isGym) "ex_bicep_curl" else "ex_side_plank"
-
-        val baseTemplates = if (isMobility) {
-            listOf(
-                WorkoutDay(1, "Mobilidade & Postura", "Coluna & Anca", state.availableTimeMinutes, listOf(adapt("ex_mobility_flow"), adapt("ex_dead_bug"), adapt("ex_glute_bridge"), adapt("ex_superman"))),
-                WorkoutDay(2, "Estabilidade & Força Leve", "Core & Pernas", state.availableTimeMinutes, listOf(adapt("ex_squat"), adapt("ex_plank"), adapt("ex_side_plank"), adapt("ex_high_knees"))),
-                WorkoutDay(3, "Respiração & Fluxo", "Corpo Inteiro", state.availableTimeMinutes, listOf(adapt("ex_mobility_flow"), adapt("ex_lunge"), adapt("ex_pushup"), adapt("ex_superman")))
-            )
-        } else {
-            listOf(
-                WorkoutDay(1, "Empurrar & Core", "Peito, Ombros & Core", state.availableTimeMinutes, listOf(adapt(chestMain), adapt(shouldersMain), adapt("ex_plank"), adapt("ex_mountain_climber"))),
-                WorkoutDay(2, "Pernas & Glúteos", "Membros Inferiores", state.availableTimeMinutes, listOf(adapt(legsMain), adapt("ex_lunge"), adapt("ex_glute_bridge"), adapt("ex_dead_bug"))),
-                WorkoutDay(3, "Puxar & Condicionamento", "Costas, Braços & Cardio", state.availableTimeMinutes, listOf(adapt(backMain), adapt(armsOrCore), adapt("ex_jumping_jack"), adapt("ex_side_plank"))),
-                WorkoutDay(4, "Corpo Inteiro", "Full Body", state.availableTimeMinutes, listOf(adapt(legsMain), adapt(chestMain), adapt(backMain), adapt("ex_high_knees"))),
-                WorkoutDay(5, "Força & Estabilidade", "Ombros, Pernas & Core", state.availableTimeMinutes, listOf(adapt(shouldersMain), adapt("ex_goblet_squat".takeIf { isDumbbells || isGym } ?: "ex_squat"), adapt("ex_plank"), adapt("ex_mountain_climber"))),
-                WorkoutDay(6, "Cardio & Mobilidade", "Resistência & Recuperação", state.availableTimeMinutes, listOf(adapt("ex_jumping_jack"), adapt("ex_high_knees"), adapt("ex_dead_bug"), adapt("ex_mobility_flow")))
-            )
-        }
-
-        val count = state.daysPerWeek.coerceIn(2, 6)
-        return (0 until count).map { idx ->
-            val t = baseTemplates[idx % baseTemplates.size]
-            t.copy(dayNumber = idx + 1)
-        }
-    }
+    fun generateProgram(state: OnboardingState): List<WorkoutDay> =
+        WorkoutProgramCatalog.generateProgram(state)
 
     fun calculateMacros(state: OnboardingState): MacroTarget {
-        // Mifflin-St Jeor balanced estimation
         val bmr = (10f * state.currentWeightKg) + (6.25f * state.heightCm) - (5f * state.age) - 40f
         val activityFactor = 1.25f + (state.daysPerWeek * 0.08f)
         val tdee = bmr * activityFactor
@@ -393,7 +802,6 @@ object ExerciseCatalog {
     fun estimateOneRepMax(weightKg: Float, reps: Int): Float {
         if (weightKg <= 0f || reps <= 0) return 0f
         if (reps == 1) return weightKg
-        // Epley formula
         return weightKg * (1f + reps / 30f)
     }
 }

@@ -1,12 +1,8 @@
 package com.example.data
 
 object LeanCoachSeeds {
-    fun defaultMeals(): List<MealItem> = listOf(
-        MealItem("m1", "Pequeno-Almoço", "Panqueca de Aveia & Banana", 320, 20, 42, 8, 7, listOf("1 ovo", "30g aveia", "1/2 banana", "Canela"), "Esmaga a banana, mistura com ovo e aveia e cozinha 2 min de cada lado."),
-        MealItem("m2", "Almoço", "Bowl de Frango, Quinoa & Abacate", 480, 40, 44, 14, 15, listOf("150g peito de frango", "80g quinoa cozida", "1/4 abacate", "Brócolos"), "Grelha o frango com limão e ervas. Junta quinoa, brócolos e azeite."),
-        MealItem("m3", "Snack", "Iogurte Grego com Frutos Vermelhos", 210, 18, 18, 6, 2, listOf("150g iogurte grego ligeiro", "5 morangos", "10g nozes"), "Mistura tudo numa taça e serve fresco."),
-        MealItem("m4", "Jantar", "Salmão ao Forno com Espinafres", 430, 35, 16, 24, 15, listOf("150g salmão", "200g espinafres", "Alho e limão"), "Asse o salmão 12 min a 180°C e salteie os espinafres em alho.")
-    )
+    fun defaultMeals(goal: TrainingGoal = TrainingGoal.FAT_LOSS): List<MealItem> =
+        NutritionCatalog.dailyPlanForGoal(goal)
 
     fun defaultClients(): List<ClientProfile> = listOf(
         ClientProfile(

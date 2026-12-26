@@ -71,6 +71,7 @@ import com.example.data.EquipmentLocation
 import com.example.data.ExperienceLevel
 import com.example.data.PositioningMode
 import com.example.data.TrainingGoal
+import com.example.data.WorkoutModality
 import com.example.i18n.Strings
 import com.example.ui.LeanCoachViewModel
 import com.example.ui.components.AccountAuthDialog
@@ -567,6 +568,44 @@ fun OnboardingScreen(viewModel: LeanCoachViewModel) {
                                 valueRange = 15f..60f,
                                 steps = 8
                             )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Text(
+                                text = "Modalidade preferida",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                WorkoutModality.entries.forEach { modality ->
+                                    val selected = state.modality == modality
+                                    Surface(
+                                        onClick = {
+                                            viewModel.updateOnboarding { it.copy(modality = modality) }
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("onboarding_modality_${modality.name}")
+                                    ) {
+                                        Text(
+                                            text = modality.labelPt,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         else -> {

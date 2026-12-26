@@ -21,6 +21,7 @@ import com.example.ui.screens.GeneratingPlanScreen
 import com.example.ui.screens.MealPlanScreen
 import com.example.ui.screens.NotificationsScreen
 import com.example.ui.screens.OnboardingScreen
+import com.example.ui.screens.OutdoorTrackerScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ProgressScreen
 import com.example.ui.screens.SubscriptionScreen
@@ -67,6 +68,7 @@ fun LeanCoachAppRoot(
                         AppScreen.GENERATING_PLAN -> GeneratingPlanScreen()
                         AppScreen.DASHBOARD -> DashboardScreen(viewModel)
                         AppScreen.WORKOUT_PLAYER -> WorkoutScreen(viewModel)
+                        AppScreen.OUTDOOR_TRACKER -> OutdoorTrackerScreen(viewModel)
                         AppScreen.MEAL_PLAN -> MealPlanScreen(viewModel)
                         AppScreen.PROGRESS -> ProgressScreen(viewModel)
                         AppScreen.PROFILE -> ProfileScreen(viewModel)

@@ -218,6 +218,21 @@ data class BillingTransactionEntity(
     val timestampMs: Long
 )
 
+@Entity(tableName = "outdoor_sessions")
+data class OutdoorSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val activityType: String,
+    val title: String,
+    val distanceMeters: Float,
+    val durationSeconds: Int,
+    val avgPaceSecPerKm: Int,
+    val elevationGainM: Float,
+    val calories: Int,
+    val dateLabel: String,
+    val routeSerialized: String,
+    val timestampMs: Long
+)
+
 @Dao
 interface LeanCoachDao {
     @Insert
@@ -398,6 +413,19 @@ interface LeanCoachDao {
 
     @Query("SELECT COUNT(*) FROM check_ins")
     suspend fun countCheckIns(): Int
+
+    // Outdoor GPS Activities (Run / Walk / Trail / Cycling)
+    @Insert
+    suspend fun insertOutdoorSession(session: OutdoorSessionEntity): Long
+
+    @Query("SELECT * FROM outdoor_sessions ORDER BY timestampMs DESC")
+    fun observeOutdoorSessions(): Flow<List<OutdoorSessionEntity>>
+
+    @Query("DELETE FROM outdoor_sessions WHERE id = :id")
+    suspend fun deleteOutdoorSession(id: Long)
+
+    @Query("SELECT COUNT(*) FROM outdoor_sessions")
+    suspend fun countOutdoorSessions(): Int
 }
 
 @Database(
@@ -418,9 +446,10 @@ interface LeanCoachDao {
         ClientEntity::class,
         TrainerEntity::class,
         OfficialProgramEntity::class,
-        BillingTransactionEntity::class
+        BillingTransactionEntity::class,
+        OutdoorSessionEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class LeanCoachDatabase : RoomDatabase() {

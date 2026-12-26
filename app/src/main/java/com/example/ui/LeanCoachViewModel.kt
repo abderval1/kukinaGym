@@ -34,10 +34,14 @@ import com.example.data.MacroTarget
 import com.example.data.MealItem
 import com.example.data.MuscleGroup
 import com.example.data.NotificationEntity
+import com.example.data.NutritionCatalog
 import com.example.data.OfficialExerciseEntity
 import com.example.data.OfficialProgram
 import com.example.data.OfficialProgramEntity
 import com.example.data.OnboardingState
+import com.example.data.OutdoorActivityType
+import com.example.data.OutdoorSession
+import com.example.data.OutdoorSessionEntity
 import com.example.data.PaymentStatus
 import com.example.data.PaywallMode
 import com.example.data.PersonalRecord
@@ -55,6 +59,7 @@ import com.example.data.StripeVerificationResult
 import com.example.data.SubscriptionStatus
 import com.example.data.SubscriptionTier
 import com.example.data.SupportTicketEntity
+import com.example.data.TrackPoint
 import com.example.data.TrainerAccountStatus
 import com.example.data.TrainerAccountSummary
 import com.example.data.TrainerEntity
@@ -63,9 +68,13 @@ import com.example.data.TrainingMethod
 import com.example.data.UserProfilePrefs
 import com.example.data.WorkoutDay
 import com.example.data.WorkoutHistoryEntity
+import com.example.data.WorkoutModality
+import com.example.data.WorkoutPlanPreset
+import com.example.data.WorkoutProgramCatalog
 import com.example.data.WorkoutTemplateEntity
 import com.example.i18n.AppLanguage
 import com.example.util.NotificationHelper
+import com.example.util.Track3DProjector
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -103,6 +112,7 @@ enum class AppScreen {
     GENERATING_PLAN,
     DASHBOARD,
     WORKOUT_PLAYER,
+    OUTDOOR_TRACKER,
     MEAL_PLAN,
     PROGRESS,
     PROFILE,
@@ -110,6 +120,19 @@ enum class AppScreen {
     SUBSCRIPTION,
     ADMIN_DASHBOARD
 }
+
+data class LiveOutdoorTrackingState(
+    val isTracking: Boolean = false,
+    val isPaused: Boolean = false,
+    val activityType: OutdoorActivityType = OutdoorActivityType.RUN,
+    val points: List<TrackPoint> = emptyList(),
+    val distanceMeters: Float = 0f,
+    val elapsedSeconds: Int = 0,
+    val elevationGainM: Float = 0f,
+    val currentSpeedKmh: Float = 0f,
+    val hasGpsSignal: Boolean = false,
+    val lastAltitudeM: Double? = null
+)
 
 data class StripeUiState(
     val isLoading: Boolean = false,
@@ -227,17 +250,21 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
     val funnelSnapshot: StateFlow<FunnelSnapshot> = _funnelSnapshot.asStateFlow()
     val isSubscribed: Boolean get() = _subscriptionTier.value != SubscriptionTier.FREE
 
-    // Workouts & Meals
+    // Workouts, Meals & Outdoor GPS
     private val _workouts = MutableStateFlow(ExerciseCatalog.generateProgram(_onboardingState.value))
     val workouts: StateFlow<List<WorkoutDay>> = _workouts.asStateFlow()
     private val _selectedWorkoutIndex = MutableStateFlow(0)
     val selectedWorkoutIndex: StateFlow<Int> = _selectedWorkoutIndex.asStateFlow()
-    private val _meals = MutableStateFlow(LeanCoachSeeds.defaultMeals())
+    private val _meals = MutableStateFlow(NutritionCatalog.dailyPlanForGoal(_onboardingState.value.trainingGoal))
     val meals: StateFlow<List<MealItem>> = _meals.asStateFlow()
     private val _macroTarget = MutableStateFlow(ExerciseCatalog.calculateMacros(_onboardingState.value))
     val macroTarget: StateFlow<MacroTarget> = _macroTarget.asStateFlow()
     private val _reminders = MutableStateFlow(LeanCoachSeeds.defaultReminders())
     val reminders: StateFlow<List<ReminderItem>> = _reminders.asStateFlow()
+    private val _outdoorSessions = MutableStateFlow<List<OutdoorSession>>(emptyList())
+    val outdoorSessions: StateFlow<List<OutdoorSession>> = _outdoorSessions.asStateFlow()
+    private val _liveOutdoor = MutableStateFlow(LiveOutdoorTrackingState())
+    val liveOutdoor: StateFlow<LiveOutdoorTrackingState> = _liveOutdoor.asStateFlow()
 
     // Room-persisted streams (clean empty start for all real accounts)
     private val _setLogs = MutableStateFlow<List<SetLogEntity>>(emptyList())
@@ -598,6 +625,8 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         val level = runCatching { ExperienceLevel.valueOf(prefs.getString("level", "BEGINNER") ?: "BEGINNER") }.getOrDefault(ExperienceLevel.BEGINNER)
         val pos = runCatching { PositioningMode.valueOf(prefs.getString("positioning", "BOTH") ?: "BOTH") }.getOrDefault(PositioningMode.BOTH)
         val acc = runCatching { AccountType.valueOf(prefs.getString("account_type", "STUDENT") ?: "STUDENT") }.getOrDefault(AccountType.STUDENT)
+        val modality = runCatching { WorkoutModality.valueOf(prefs.getString("modality", "STRENGTH_GYM") ?: "STRENGTH_GYM") }.getOrDefault(WorkoutModality.STRENGTH_GYM)
+        val selectedPlanId = prefs.getString("selected_plan_id", "plan_custom") ?: "plan_custom"
         return OnboardingState(
             userName = prefs.getString("user_name", "") ?: "",
             accountType = acc,
@@ -616,7 +645,9 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
             age = prefs.getInt("age", 34),
             availableTimeMinutes = prefs.getInt("time_min", 30),
             selectedPeriodizationWeek = prefs.getInt("period_week", 1),
-            programWeeks = prefs.getInt("program_weeks", 12)
+            programWeeks = prefs.getInt("program_weeks", 12),
+            modality = modality,
+            selectedPlanId = selectedPlanId
         )
     }
 
@@ -644,6 +675,8 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
             putInt("time_min", s.availableTimeMinutes)
             putInt("period_week", s.selectedPeriodizationWeek)
             putInt("program_weeks", s.programWeeks)
+            putString("modality", s.modality.name)
+            putString("selected_plan_id", s.selectedPlanId)
             apply()
         }
     }
@@ -736,6 +769,32 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 }
             }
+            if (dao.countOutdoorSessions() == 0) {
+                val demoPoints = listOf(
+                    TrackPoint(38.7072, -9.1365, 14.0, now - 1800_000L, 3.1f),
+                    TrackPoint(38.7089, -9.1340, 22.0, now - 1560_000L, 3.3f),
+                    TrackPoint(38.7115, -9.1322, 34.0, now - 1320_000L, 3.0f),
+                    TrackPoint(38.7138, -9.1348, 46.0, now - 1080_000L, 2.9f),
+                    TrackPoint(38.7145, -9.1386, 40.0, now - 840_000L, 3.2f),
+                    TrackPoint(38.7120, -9.1412, 28.0, now - 600_000L, 3.4f),
+                    TrackPoint(38.7091, -9.1395, 18.0, now - 360_000L, 3.5f),
+                    TrackPoint(38.7075, -9.1369, 15.0, now - 120_000L, 3.3f)
+                )
+                dao.insertOutdoorSession(
+                    OutdoorSessionEntity(
+                        activityType = OutdoorActivityType.RUN.name,
+                        title = "Corrida Matinal à Beira-Rio",
+                        distanceMeters = 4850f,
+                        durationSeconds = 1680,
+                        avgPaceSecPerKm = 346,
+                        elevationGainM = 48f,
+                        calories = 378,
+                        dateLabel = "24 Dez",
+                        routeSerialized = OutdoorSession.serializePoints(demoPoints),
+                        timestampMs = now - 86400_000L
+                    )
+                )
+            }
         }
     }
 
@@ -799,6 +858,25 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
             dao.observeBillingTransactions().collect { rows ->
                 _billingTransactions.value = rows.map { e ->
                     BillingTransaction(e.id, e.customerName, e.planName, e.amountUsd, e.dateLabel, e.status)
+                }
+            }
+        }
+        viewModelScope.launch {
+            dao.observeOutdoorSessions().collect { rows ->
+                _outdoorSessions.value = rows.map { e ->
+                    OutdoorSession(
+                        id = e.id,
+                        activityType = runCatching { OutdoorActivityType.valueOf(e.activityType) }.getOrDefault(OutdoorActivityType.RUN),
+                        title = e.title,
+                        distanceMeters = e.distanceMeters,
+                        durationSeconds = e.durationSeconds,
+                        avgPaceSecPerKm = e.avgPaceSecPerKm,
+                        elevationGainM = e.elevationGainM,
+                        calories = e.calories,
+                        dateLabel = e.dateLabel,
+                        points = OutdoorSession.deserializePoints(e.routeSerialized),
+                        timestampMs = e.timestampMs
+                    )
                 }
             }
         }
@@ -1112,10 +1190,11 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         val state = _onboardingState.value
         saveOnboardingToPrefs(state, markOnboarded = true)
         _workouts.value = ExerciseCatalog.generateProgram(state)
+        _meals.value = NutritionCatalog.dailyPlanForGoal(state.trainingGoal)
         _macroTarget.value = ExerciseCatalog.calculateMacros(state)
         _selectedWorkoutIndex.value = 0
         incrementFunnelEvent("funnel_onboarding", "onboarding_completed", "${state.trainingGoal.labelPt} • ${state.daysPerWeek} dias/semana")
-        _planBannerMessage.value = "O teu plano de ${state.daysPerWeek} dias/semana está pronto."
+        _planBannerMessage.value = "O teu plano de ${state.daysPerWeek} dias/semana (${state.modality.labelPt}) está pronto."
         syncCurrentProfileToFirestore(onboarded = true)
         if (!isSubscribed && _subscriptionStatus.value != SubscriptionStatus.FREE_LIMITED) {
             _paywallMode.value = PaywallMode.ENTRY_DAY0
@@ -1123,6 +1202,51 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         } else {
             _currentScreen.value = if (state.accountType == AccountType.TRAINER || state.accountType == AccountType.ADMIN) AppScreen.ADMIN_DASHBOARD else AppScreen.DASHBOARD
         }
+    }
+
+    fun selectWorkoutModality(modality: WorkoutModality) {
+        updateOnboarding {
+            it.copy(
+                modality = modality,
+                selectedPlanId = "plan_custom"
+            )
+        }
+        _workouts.value = ExerciseCatalog.generateProgram(_onboardingState.value)
+        _selectedWorkoutIndex.value = 0
+        _planBannerMessage.value = "Modalidade alterada para ${modality.labelPt}."
+        logAction("Modalidade", "Alterada para ${modality.labelPt}")
+    }
+
+    fun applyWorkoutPlanPreset(preset: WorkoutPlanPreset) {
+        updateOnboarding {
+            it.copy(
+                selectedPlanId = preset.id,
+                modality = preset.modality,
+                trainingGoal = preset.goal,
+                goal = preset.goal.labelPt,
+                daysPerWeek = preset.recommendedDays,
+                availableTimeMinutes = preset.durationMinutes,
+                niche = "${preset.title} • ${preset.recommendedDays}x/sem"
+            )
+        }
+        _workouts.value = ExerciseCatalog.generateProgram(_onboardingState.value)
+        _meals.value = NutritionCatalog.dailyPlanForGoal(preset.goal)
+        _selectedWorkoutIndex.value = 0
+        _planBannerMessage.value = "Plano '${preset.title}' ativado!"
+        logAction("Plano Ativado", preset.title)
+    }
+
+    fun addExerciseToTodayWorkout(exercise: ExerciseItem) {
+        val targetIdx = _selectedWorkoutIndex.value
+        _workouts.update { list ->
+            list.mapIndexed { idx, day ->
+                if (idx != targetIdx) day
+                else if (day.exercises.any { it.id == exercise.id }) day
+                else day.copy(exercises = day.exercises + exercise)
+            }
+        }
+        _planBannerMessage.value = "${exercise.name} adicionado ao treino de hoje."
+        logAction("Biblioteca", "Exercício adicionado: ${exercise.name}")
     }
 
     fun swapExerciseInWorkout(dayIndex: Int, exerciseIndex: Int, replacement: ExerciseItem) {
@@ -1230,6 +1354,137 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
     fun toggleMealCompleted(mealId: String) {
         _meals.update { list -> list.map { if (it.id == mealId) it.copy(isCompleted = !it.isCompleted) else it } }
         _meals.value.firstOrNull { it.id == mealId }?.let { logAction("Nutrição", "${it.title} ${if (it.isCompleted) "marcada" else "desmarcada"}") }
+    }
+
+    fun addMealToTodayPlan(recipe: MealItem) {
+        val uniqueId = "${recipe.id}_${System.currentTimeMillis()}"
+        _meals.update { list ->
+            if (list.any { it.title == recipe.title }) list
+            else list + recipe.copy(id = uniqueId, isCompleted = false)
+        }
+        _planBannerMessage.value = "'${recipe.title}' adicionado ao teu plano de hoje!"
+        logAction("Nutrição", "Receita adicionada: ${recipe.title}")
+    }
+
+    // Outdoor GPS Run / Walk / Trail / Cycling Tracking
+    fun selectOutdoorActivityType(type: OutdoorActivityType) {
+        _liveOutdoor.update { cur ->
+            if (cur.isTracking) cur else cur.copy(activityType = type)
+        }
+    }
+
+    fun startOutdoorTracking(type: OutdoorActivityType) {
+        _liveOutdoor.value = LiveOutdoorTrackingState(
+            isTracking = true,
+            isPaused = false,
+            activityType = type,
+            points = emptyList(),
+            distanceMeters = 0f,
+            elapsedSeconds = 0,
+            elevationGainM = 0f,
+            currentSpeedKmh = 0f,
+            hasGpsSignal = false
+        )
+        logAction("GPS", "Iniciada monitorização: ${type.labelPt}")
+    }
+
+    fun pauseOutdoorTracking() {
+        _liveOutdoor.update { if (it.isTracking) it.copy(isPaused = true) else it }
+    }
+
+    fun resumeOutdoorTracking() {
+        _liveOutdoor.update { if (it.isTracking) it.copy(isPaused = false) else it }
+    }
+
+    fun tickOutdoorTimer() {
+        _liveOutdoor.update { cur ->
+            if (cur.isTracking && !cur.isPaused) cur.copy(elapsedSeconds = cur.elapsedSeconds + 1) else cur
+        }
+    }
+
+    fun onOutdoorLocationFix(lat: Double, lng: Double, altitudeM: Double, speedMps: Float) {
+        _liveOutdoor.update { cur ->
+            if (!cur.isTracking || cur.isPaused) return@update cur
+            val newPt = TrackPoint(lat = lat, lng = lng, altitudeM = altitudeM, timestampMs = System.currentTimeMillis(), speedMps = speedMps)
+            val prev = cur.points.lastOrNull()
+            val deltaMeters = if (prev != null) Track3DProjector.haversineMeters(prev, newPt) else 0f
+            // Filter GPS jitter (< 2m) or impossible jumps (> 120m per tick)
+            if (prev != null && (deltaMeters < 2.0f || deltaMeters > 120f)) {
+                return@update cur.copy(hasGpsSignal = true, currentSpeedKmh = (speedMps * 3.6f).coerceAtLeast(0f))
+            }
+            val elevDelta = if (cur.lastAltitudeM != null && altitudeM > cur.lastAltitudeM) {
+                (altitudeM - cur.lastAltitudeM).toFloat().coerceAtMost(25f)
+            } else 0f
+
+            cur.copy(
+                points = cur.points + newPt,
+                distanceMeters = cur.distanceMeters + deltaMeters,
+                elevationGainM = cur.elevationGainM + elevDelta,
+                currentSpeedKmh = (speedMps * 3.6f).coerceAtLeast(0f),
+                hasGpsSignal = true,
+                lastAltitudeM = altitudeM
+            )
+        }
+    }
+
+    fun finishOutdoorTracking(customTitle: String = ""): OutdoorSession? {
+        val cur = _liveOutdoor.value
+        if (!cur.isTracking) return null
+        val safeDuration = cur.elapsedSeconds.coerceAtLeast(1)
+        val distM = cur.distanceMeters
+        val paceSec = if (distM >= 20f) ((safeDuration / (distM / 1000f)).toInt()).coerceIn(90, 3600) else 0
+        val weight = _onboardingState.value.currentWeightKg.coerceIn(40f, 180f)
+        val kcal = ((cur.activityType.metValue * weight * (safeDuration / 3600f))).toInt().coerceAtLeast(1)
+        val title = customTitle.trim().ifBlank { "${cur.activityType.labelPt} ${todayDateLabel()}" }
+        val now = System.currentTimeMillis()
+        val session = OutdoorSession(
+            activityType = cur.activityType,
+            title = title,
+            distanceMeters = distM,
+            durationSeconds = safeDuration,
+            avgPaceSecPerKm = paceSec,
+            elevationGainM = cur.elevationGainM,
+            calories = kcal,
+            dateLabel = todayDateLabel(),
+            points = cur.points,
+            timestampMs = now
+        )
+        _liveOutdoor.value = LiveOutdoorTrackingState(activityType = cur.activityType)
+        viewModelScope.launch(Dispatchers.IO) {
+            dao.insertOutdoorSession(
+                OutdoorSessionEntity(
+                    activityType = session.activityType.name,
+                    title = session.title,
+                    distanceMeters = session.distanceMeters,
+                    durationSeconds = session.durationSeconds,
+                    avgPaceSecPerKm = session.avgPaceSecPerKm,
+                    elevationGainM = session.elevationGainM,
+                    calories = session.calories,
+                    dateLabel = session.dateLabel,
+                    routeSerialized = OutdoorSession.serializePoints(session.points),
+                    timestampMs = now
+                )
+            )
+            dao.insertActivityLog(
+                ActivityLogEntity(
+                    action = session.activityType.labelPt,
+                    detail = "${String.format("%.2f", session.distanceKm)} km • ${session.formattedDuration()}",
+                    dateTimeLabel = nowLabel(),
+                    timestampMs = now
+                )
+            )
+        }
+        _planBannerMessage.value = "${session.activityType.labelPt} guardada (${String.format("%.2f", session.distanceKm)} km)!"
+        return session
+    }
+
+    fun discardOutdoorTracking() {
+        val act = _liveOutdoor.value.activityType
+        _liveOutdoor.value = LiveOutdoorTrackingState(activityType = act)
+    }
+
+    fun deleteOutdoorSession(id: Long) {
+        viewModelScope.launch(Dispatchers.IO) { dao.deleteOutdoorSession(id) }
     }
 
     fun toggleReminder(reminderId: String) {
