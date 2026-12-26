@@ -62,47 +62,72 @@ jobs:
             echo "has_keystore=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_keystore=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Secrets de assinatura (KEYSTORE_BASE64/STORE_PASSWORD/KEY_PASSWORD) ainda não configurados."
+            echo "::notice::Secrets de assinatura ausentes. Será gerada uma release.keystore automaticamente neste runner."
           fi
           if [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
             echo "has_play_secret=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_play_secret=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Secret PLAY_SERVICE_ACCOUNT_JSON ainda não configurado. O ficheiro .aab será guardado apenas como Artifact."
+            echo "::notice::Secret PLAY_SERVICE_ACCOUNT_JSON não configurado. Os ficheiros serão guardados nos Artifacts."
           fi
 
-      - name: Restaurar chave de assinatura (.jks)
+      - name: Restaurar chave de assinatura configurada nos Secrets
         if: steps.secrets_check.outputs.has_keystore == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_BASE64" | tr -d '\n' | base64 --decode > my-upload-key.jks
+          echo "$KEYSTORE_BASE64" | tr -d '\n' | base64 --decode > "${{ github.workspace }}/release.keystore"
+          echo "KEYSTORE_PATH=${{ github.workspace }}/release.keystore" >> "$GITHUB_ENV"
+          echo "STORE_PASSWORD=$SECRET_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Gerar release.keystore automaticamente (quando secrets estão vazios)
+        if: steps.secrets_check.outputs.has_keystore != 'true'
+        run: |
+          DEFAULT_PASS="KukinaGym2026!"
+          keytool -genkeypair -v \
+            -keystore "${{ github.workspace }}/release.keystore" \
+            -alias upload \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "$DEFAULT_PASS" \
+            -keypass "$DEFAULT_PASS" \
+            -dname "CN=Kukina Gym, OU=Mobile, O=Kukina Gym, L=Lisbon, S=Lisbon, C=PT"
+          echo "KEYSTORE_PATH=${{ github.workspace }}/release.keystore" >> "$GITHUB_ENV"
+          echo "STORE_PASSWORD=$DEFAULT_PASS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$DEFAULT_PASS" >> "$GITHUB_ENV"
 
       - name: Compilar App Bundle de Produção (.aab)
-        if: steps.secrets_check.outputs.has_keystore == 'true'
         env:
-          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           APP_VERSION_CODE: ${{ github.run_number }}
           APP_VERSION_NAME: ${{ github.event.inputs.version_name || format('1.0.{0}', github.run_number) }}
           STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
         run: ./gradlew :app:bundleRelease --no-daemon
 
-      - name: Guardar .aab como Artifact do GitHub
-        if: steps.secrets_check.outputs.has_keystore == 'true'
+      - name: Guardar app-release.aab como Artifact do GitHub
         uses: actions/upload-artifact@v4
         with:
           name: kukina-gym-release-aab-v${{ github.run_number }}
           path: app/build/outputs/bundle/release/app-release.aab
           retention-days: 30
 
+      - name: Guardar release.keystore gerada como Artifact do GitHub
+        if: steps.secrets_check.outputs.has_keystore != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kukina-gym-release-keystore-v${{ github.run_number }}
+          path: release.keystore
+          retention-days: 30
+
       - name: Remover chave temporária do runner
         if: always()
-        run: rm -f my-upload-key.jks
+        run: rm -f release.keystore my-upload-key.jks
 
       - name: Enviar automaticamente para a Google Play Store
-        if: steps.secrets_check.outputs.has_keystore == 'true' && steps.secrets_check.outputs.has_play_secret == 'true'
+        if: steps.secrets_check.outputs.has_play_secret == 'true'
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
