@@ -16,4 +16,10 @@
 local.properties
 .env
 debug.keystore
+*.jks
+*.keystore
+*.aab
+*.apk
+play-service-account.json
+google-play-key.json
 .android-preview/
