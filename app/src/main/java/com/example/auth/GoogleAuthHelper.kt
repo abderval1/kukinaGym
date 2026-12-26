@@ -54,9 +54,15 @@ object GoogleAuthHelper {
     ): GoogleAuthResult {
         val activity = context.findActivity()
             ?: return GoogleAuthResult.Error("Não foi possível iniciar a janela de autenticação Google.")
-        val webClientId = runCatching { context.getString(R.string.default_web_client_id) }.getOrNull()
-            ?.takeIf { it.isNotBlank() && !it.contains("placeholder", ignoreCase = true) }
-            ?: "1036589824067-placeholder.apps.googleusercontent.com"
+        val resId = runCatching {
+            context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        }.getOrDefault(0)
+
+        val webClientId = if (resId != 0) {
+            runCatching { context.getString(resId) }.getOrNull()?.takeIf { it.isNotBlank() }
+        } else {
+            null
+        } ?: "1036589824067-placeholder.apps.googleusercontent.com"
 
         return try {
             val credentialManager = CredentialManager.create(context)
@@ -94,30 +100,25 @@ object GoogleAuthHelper {
         } catch (e: CancellationException) {
             throw e
         } catch (e: GetCredentialCancellationException) {
-            Log.d(TAG, "User cancelled Google Sign-In", e)
             GoogleAuthResult.Cancelled
         } catch (e: NoCredentialException) {
-            Log.w(TAG, "No Google credential available on device", e)
-            GoogleAuthResult.Error("Nenhuma conta Google disponível neste dispositivo. Adiciona uma conta Google nas definições.")
-        } catch (e: GoogleIdTokenParsingException) {
-            Log.e(TAG, "Failed parsing Google ID token", e)
-            GoogleAuthResult.Error("Falha ao validar o token da conta Google.")
+            GoogleAuthResult.Error("Nenhuma conta Google encontrada neste dispositivo.")
         } catch (e: GetCredentialException) {
-            Log.e(TAG, "Credential Manager sign-in error", e)
-            GoogleAuthResult.Error("Não foi possível autenticar com a Google (${e.localizedMessage ?: "tenta novamente"}).")
+            Log.e(TAG, "GetCredential error: ${e.type} — ${e.message}")
+            GoogleAuthResult.Error(e.message ?: "Erro ao autenticar com Google.")
         } catch (e: Exception) {
-            Log.e(TAG, "Firebase Google sign-in error", e)
-            GoogleAuthResult.Error("Falha ao ligar à conta Google: ${e.localizedMessage ?: "erro desconhecido"}")
+            Log.e(TAG, "Unexpected Google sign in error", e)
+            GoogleAuthResult.Error(e.localizedMessage ?: "Erro inesperado na autenticação Google.")
         }
     }
 
     suspend fun signOutGoogle(context: Context) {
-        withContext(NonCancellable + Dispatchers.IO) {
-            runCatching { FirebaseAuth.getInstance().signOut() }
-                .onFailure { Log.w(TAG, "Firebase signOut warning", it) }
+        withContext(Dispatchers.IO + NonCancellable) {
             runCatching {
-                CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
-            }.onFailure { Log.w(TAG, "CredentialManager clearCredentialState warning", it) }
+                FirebaseAuth.getInstance().signOut()
+                val credentialManager = CredentialManager.create(context)
+                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+            }
         }
     }
 }

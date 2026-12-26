@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Kukina Gym</string>
+    <string name="default_web_client_id" translatable="false">1036589824067-placeholder.apps.googleusercontent.com</string>
 </resources>
