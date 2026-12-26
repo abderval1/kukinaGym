@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Eliminação de Conta e Dados — LeanCoach</title>
   <style>
-    :root { --bg:#0f172a; --card:#1e293b; --text:#f8fafc; --muted:#cbd5e1; --subtle:#94a3b8; --accent:#84cc16; --danger:#f87171; --border:#334155; }
+    :root { --bg:#0f172a; --card:#1e293b; --input:#0f172a; --text:#f8fafc; --muted:#cbd5e1; --subtle:#94a3b8; --accent:#84cc16; --danger:#f87171; --border:#334155; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.7; }
     .wrap { max-width:800px; margin:0 auto; padding:40px 20px 64px; }
@@ -15,9 +15,16 @@
     h1 { margin:0 0 6px; font-size:28px; }
     .date { color:var(--subtle); font-size:13px; margin-bottom:24px; }
     h2 { font-size:18px; margin:26px 0 8px; color:var(--accent); }
-    p, li { color:var(--muted); font-size:15px; }
+    p, li, label { color:var(--muted); font-size:15px; }
     ol, ul { padding-left:20px; }
-    .box { background:rgba(248,113,113,0.1); border:1px solid rgba(248,113,113,0.35); border-radius:12px; padding:14px 16px; margin-top:16px; }
+    form { display:grid; gap:14px; margin-top:14px; padding:18px; background:rgba(15,23,42,0.55); border:1px solid var(--border); border-radius:14px; }
+    label { display:block; font-weight:600; font-size:13px; margin-bottom:5px; color:var(--text); }
+    input, select, textarea { width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--border); background:var(--input); color:var(--text); font:inherit; font-size:14px; }
+    button { padding:13px 18px; border:0; border-radius:12px; background:var(--accent); color:#0f172a; font-weight:700; font-size:15px; cursor:pointer; }
+    button:hover { filter:brightness(1.06); }
+    .msg { font-size:13px; color:var(--accent); min-height:18px; }
+    .msg.err { color:var(--danger); }
+    .box { background:rgba(248,113,113,0.1); border:1px solid rgba(248,113,113,0.35); border-radius:12px; padding:14px 16px; margin-top:18px; }
     a { color:var(--accent); }
   </style>
 </head>
@@ -30,11 +37,11 @@
     </nav>
     <article class="card">
       <h1>Eliminação de Conta e Dados — LeanCoach</h1>
-      <div class="date">Aplicação: LeanCoach</div>
+      <div class="date">Aplicação: LeanCoach • Ligação segura HTTPS</div>
 
-      <p>O utilizador pode eliminar definitivamente a sua conta e todos os dados pessoais a qualquer momento, dentro ou fora da aplicação.</p>
+      <p>O utilizador pode eliminar definitivamente a sua conta e todos os dados pessoais associados (ou solicitar apenas a remoção parcial de dados específicos) a qualquer momento, dentro ou fora da aplicação.</p>
 
-      <h2>Opção 1 — Diretamente na aplicação (imediata)</h2>
+      <h2>Opção 1 — Eliminação imediata dentro da aplicação</h2>
       <ol>
         <li>Abra a aplicação <strong>LeanCoach</strong> e inicie sessão na sua conta.</li>
         <li>Aceda ao separador <strong>Perfil</strong> (ícone no canto superior direito).</li>
@@ -42,21 +49,76 @@
         <li>Toque em <strong>Eliminar Conta e Dados</strong> e confirme em <strong>Eliminar Definitivamente</strong>.</li>
       </ol>
 
-      <h2>Opção 2 — Pedido por e-mail (caso já não tenha a app instalada)</h2>
-      <p>Envie um e-mail a partir do endereço registado na conta para <a href="mailto:rosarioabderval@gmail.com?subject=Pedido%20de%20eliminacao%20de%20conta%20LeanCoach">rosarioabderval@gmail.com</a> com o assunto <em>"Pedido de eliminação de conta LeanCoach"</em>. O pedido será processado no prazo máximo de 7 dias úteis.</p>
+      <h2>Opção 2 — Solicitar eliminação pela web (fora da aplicação)</h2>
+      <p>Se já desinstalou a aplicação ou prefere fazer o pedido por e-mail, preencha o formulário abaixo para gerar e enviar o seu pedido para <a href="mailto:rosarioabderval@gmail.com">rosarioabderval@gmail.com</a>. Processamos todos os pedidos em até <strong>7 dias úteis</strong>.</p>
+
+      <form id="deleteForm" novalidate>
+        <div>
+          <label for="userEmail">E-mail da conta LeanCoach *</label>
+          <input id="userEmail" name="userEmail" type="email" required placeholder="seu-email@exemplo.com" />
+        </div>
+        <div>
+          <label for="requestScope">Tipo de pedido *</label>
+          <select id="requestScope" name="requestScope">
+            <option value="Eliminação completa da conta e de todos os dados">Eliminação completa da conta e de todos os dados</option>
+            <option value="Eliminação apenas de fotos de evolução e medidas">Eliminação apenas de fotos de evolução e medidas</option>
+            <option value="Eliminação apenas do histórico de treinos">Eliminação apenas do histórico de treinos</option>
+          </select>
+        </div>
+        <div>
+          <label for="notes">Observações adicionais (opcional)</label>
+          <textarea id="notes" name="notes" rows="3" maxlength="500" placeholder="Detalhes úteis para localizar o pedido"></textarea>
+        </div>
+        <button type="submit">Preparar Pedido de Eliminação</button>
+        <div id="statusMsg" class="msg" role="status"></div>
+      </form>
 
       <h2>Dados que são eliminados</h2>
       <ul>
         <li>Nome, e-mail e sessão da conta;</li>
         <li>Histórico de treinos, cargas, check-ins, medidas corporais e respostas PAR-Q;</li>
-        <li>Foto de perfil e fotos privadas de evolução armazenadas na app;</li>
-        <li>Preferências de tema, lembretes e mensagens associadas.</li>
+        <li>Foto de perfil e fotos privadas de evolução armazenadas na aplicação;</li>
+        <li>Preferências de tema, lembretes e notificações associadas.</li>
       </ul>
+
+      <p><strong>Retenção:</strong> após a conclusão do pedido, não mantemos cópias operacionais dos dados pessoais nem das fotos de evolução.</p>
 
       <div class="box">
         <strong>Atenção sobre assinaturas:</strong> eliminar a conta remove os seus dados, mas se tiver uma assinatura ativa na Google Play Store, cancele-a também em <em>Google Play → Pagamentos e assinaturas → Assinaturas</em>.
       </div>
     </article>
   </main>
+
+  <script>
+    (function () {
+      var form = document.getElementById("deleteForm");
+      var emailInput = document.getElementById("userEmail");
+      var scopeInput = document.getElementById("requestScope");
+      var notesInput = document.getElementById("notes");
+      var statusMsg = document.getElementById("statusMsg");
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var email = emailInput.value.trim();
+        if (!email || email.indexOf("@") === -1 || email.indexOf(".") === -1) {
+          statusMsg.className = "msg err";
+          statusMsg.textContent = "Por favor, introduza um e-mail válido.";
+          return;
+        }
+        var scope = scopeInput.value;
+        var notes = notesInput.value.trim();
+        var subject = "Pedido de eliminacao de conta LeanCoach";
+        var body = "E-mail da conta: " + email + "\n" +
+                   "Tipo de pedido: " + scope + "\n" +
+                   (notes ? ("Observações: " + notes + "\n") : "") +
+                   "\nConfirmo que pretendo a eliminação descrita acima.";
+
+        statusMsg.className = "msg";
+        statusMsg.textContent = "A abrir a sua aplicação de e-mail para enviar o pedido...";
+        window.location.href = "mailto:rosarioabderval@gmail.com?subject=" +
+          encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+      });
+    })();
+  </script>
 </body>
 </html>

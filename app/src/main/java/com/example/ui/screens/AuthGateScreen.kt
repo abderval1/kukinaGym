@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -63,9 +67,11 @@ fun AuthGateScreen(viewModel: LeanCoachViewModel) {
     val language by viewModel.language.collectAsState()
     val strings = remember(language) { Strings.forLanguage(language) }
 
-    var isRegisterMode by remember { mutableStateOf(true) }
+    var isRegisterMode by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -207,6 +213,26 @@ fun AuthGateScreen(viewModel: LeanCoachViewModel) {
                     modifier = Modifier.fillMaxWidth().testTag("auth_email_input")
                 )
 
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it; errorMsg = null },
+                    label = { Text("Palavra-passe") },
+                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (passwordVisible) "Ocultar palavra-passe" else "Mostrar palavra-passe"
+                            )
+                        }
+                    },
+                    singleLine = true,
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("auth_password_input")
+                )
+
                 if (errorMsg != null) {
                     Text(
                         text = errorMsg.orEmpty(),
@@ -220,10 +246,18 @@ fun AuthGateScreen(viewModel: LeanCoachViewModel) {
                         val clean = email.trim()
                         if (!clean.contains("@") || !clean.contains(".")) {
                             errorMsg = "Introduz um e-mail válido para continuar."
-                        } else if (isRegisterMode && name.trim().length < 2) {
-                            errorMsg = "Introduz o teu nome para criar a conta."
+                        } else if (isRegisterMode) {
+                            if (name.trim().length < 2) {
+                                errorMsg = "Introduz o teu nome para criar a conta."
+                            } else if (password.length < 6) {
+                                errorMsg = "A palavra-passe deve ter pelo menos 6 caracteres."
+                            } else if (clean.equals("usuario@email.com", ignoreCase = true)) {
+                                errorMsg = "Este e-mail já está registado. Usa o separador Entrar."
+                            } else {
+                                viewModel.registerNormalAccount(clean, name.trim(), password)
+                            }
                         } else {
-                            viewModel.registerNormalAccount(clean, name.trim())
+                            errorMsg = viewModel.loginWithEmailPassword(clean, password)
                         }
                     },
                     shape = RoundedCornerShape(14.dp),

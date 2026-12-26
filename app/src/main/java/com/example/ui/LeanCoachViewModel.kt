@@ -15,7 +15,6 @@ import com.example.data.BillingTransaction
 import com.example.data.BmiResult
 import com.example.data.BodyMeasurement
 import com.example.data.BodyMeasurementEntity
-import com.example.data.ChatMessageEntity
 import com.example.data.CheckInEntity
 import com.example.data.ClientProfile
 import com.example.data.CouponEntity
@@ -65,6 +64,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -75,6 +75,10 @@ private const val PREFS_NAME = "leancoach_prefs"
 private const val KEY_ONBOARDED = "onboarded"
 private const val KEY_OFFLINE_WEEK = "offline_week_cached"
 private const val KEY_SESSION_VERIFIED = "session_verified_v2"
+private const val KEY_REVIEWER_VERIFIED = "reviewer_session_verified"
+private const val REVIEW_TEST_EMAIL = "usuario@email.com"
+private const val PASSWORD_SALT = "LeanCoachReviewV1:"
+private const val REVIEW_PASS_SHA256 = "665646371b8164d6e119ac51d14037a2e00906046f6d434e643b13098b05a403"
 
 enum class AppScreen {
     AUTH_GATE,
@@ -86,7 +90,6 @@ enum class AppScreen {
     PROGRESS,
     PROFILE,
     NOTIFICATIONS,
-    CHAT,
     SUBSCRIPTION,
     ADMIN_DASHBOARD
 }
@@ -135,7 +138,11 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
     val userEmail: StateFlow<String?> = _userEmail.asStateFlow()
     private val _isLoggedIn = MutableStateFlow(!initialVerifiedEmail.isNullOrBlank())
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
-    private val _isSystemAdmin = MutableStateFlow(checkIsSystemAdmin(initialVerifiedEmail))
+    private val _isSystemAdmin = MutableStateFlow(
+        checkIsSystemAdmin(initialVerifiedEmail) ||
+            (initialVerifiedEmail?.equals(REVIEW_TEST_EMAIL, ignoreCase = true) == true &&
+                prefs.getBoolean(KEY_REVIEWER_VERIFIED, false))
+    )
     val isSystemAdmin: StateFlow<Boolean> = _isSystemAdmin.asStateFlow()
 
     // Profile, Theme & Commitments
@@ -197,8 +204,6 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
     val notifications: StateFlow<List<NotificationEntity>> = _notifications.asStateFlow()
     private val _unreadNotificationCount = MutableStateFlow(0)
     val unreadNotificationCount: StateFlow<Int> = _unreadNotificationCount.asStateFlow()
-    private val _chatMessages = MutableStateFlow<List<ChatMessageEntity>>(emptyList())
-    val chatMessages: StateFlow<List<ChatMessageEntity>> = _chatMessages.asStateFlow()
     private val _templates = MutableStateFlow<List<WorkoutTemplateEntity>>(emptyList())
     val templates: StateFlow<List<WorkoutTemplateEntity>> = _templates.asStateFlow()
     private val _anamnesisList = MutableStateFlow<List<AnamnesisEntity>>(emptyList())
@@ -463,9 +468,6 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
                 dao.insertNotification(NotificationEntity(recipientRole = "STUDENT", title = "Treino de hoje pronto", message = "A tua sessão diária já está disponível offline. Bom treino!", category = "WORKOUT", dateTimeLabel = "Hoje 08:00", timestampMs = now - 3600_000L))
                 dao.insertNotification(NotificationEntity(recipientRole = "TRAINER", title = "Alerta de inatividade", message = "Carlos Mendes está há 4 dias sem treinar e Beatriz Costa há 6 dias.", category = "PAYMENT", dateTimeLabel = "Hoje 09:15", timestampMs = now - 1800_000L))
             }
-            if (dao.countChatMessages() == 0) {
-                dao.insertChatMessage(ChatMessageEntity(senderRole = "TRAINER", senderName = "Miguel (Personal)", text = "Olá! Qualquer dúvida na postura do agachamento envia-me um vídeo curto aqui.", dateTimeLabel = "Hoje 08:30", timestampMs = now - 3000_000L))
-            }
             if (dao.countTemplates() == 0) {
                 dao.insertTemplate(WorkoutTemplateEntity(name = "Hipertrofia ABC", goalLabel = "Hipertrofia", methodLabel = "Bi-set", cadence = "3-1-2", exercisesSummary = "Agachamento, Supino, Remada", setsCount = 4, repsTarget = "10-12", restSeconds = 60, suggestedWeightKg = 20f, timestampMs = now - 7200_000L))
                 dao.insertTemplate(WorkoutTemplateEntity(name = "Emagrecimento Iniciante", goalLabel = "Perda de Peso", methodLabel = "Normal", cadence = "2-0-2", exercisesSummary = "Polichinelo, Prancha, Avanço", setsCount = 3, repsTarget = "12-15", restSeconds = 45, suggestedWeightKg = 0f, timestampMs = now - 6000_000L))
@@ -495,7 +497,6 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch { dao.observeProgressPhotos().collect { e -> _progressPhotos.value = e.map { ProgressPhoto(it.id, it.label, it.filePath, it.dateLabel) } } }
         viewModelScope.launch { dao.observeActivityLogs().collect { _activityLogs.value = it } }
         viewModelScope.launch { dao.observeNotifications().collect { list -> _notifications.value = list; _unreadNotificationCount.value = list.count { !it.isRead } } }
-        viewModelScope.launch { dao.observeChatMessages().collect { _chatMessages.value = it } }
         viewModelScope.launch { dao.observeTemplates().collect { _templates.value = it } }
         viewModelScope.launch { dao.observeAnamnesis().collect { _anamnesisList.value = it } }
         viewModelScope.launch { dao.observeTickets().collect { _tickets.value = it } }
@@ -558,26 +559,6 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         _offlineWeekCached.value = true
         pushNotification("STUDENT", "Treino offline disponível", "Os treinos desta semana foram guardados no dispositivo.", "SYSTEM")
         _planBannerMessage.value = "Treino da semana disponível offline."
-    }
-
-    // Direct Chat (Student <-> Personal Trainer)
-    fun sendChatMessage(senderRole: String, text: String, videoUri: String? = null) {
-        val clean = text.trim()
-        if (clean.isBlank() && videoUri.isNullOrBlank()) return
-        val senderName = if (senderRole == "TRAINER") "Miguel (Personal)" else _onboardingState.value.userName.ifBlank { "Aluno" }
-        val displayBody = if (clean.isBlank()) "Enviou um vídeo de execução para análise." else clean
-        viewModelScope.launch(Dispatchers.IO) {
-            dao.insertChatMessage(
-                ChatMessageEntity(
-                    senderRole = senderRole, senderName = senderName,
-                    text = displayBody, videoUri = videoUri,
-                    dateTimeLabel = nowLabel(), timestampMs = System.currentTimeMillis()
-                )
-            )
-        }
-        val targetRole = if (senderRole == "TRAINER") "STUDENT" else "TRAINER"
-        val title = if (videoUri != null) "Novo vídeo de $senderName" else "Mensagem de $senderName"
-        pushNotification(targetRole, title, displayBody, "CHAT")
     }
 
     // Workout Builder & Templates (Personal Trainer)
@@ -886,7 +867,11 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         val cleanEmail = email.trim()
         _userEmail.value = cleanEmail; _isLoggedIn.value = true
         _isSystemAdmin.value = checkIsSystemAdmin(cleanEmail)
-        prefs.edit().putString("user_email", cleanEmail).putBoolean(KEY_SESSION_VERIFIED, true).apply()
+        prefs.edit()
+            .putString("user_email", cleanEmail)
+            .putBoolean(KEY_SESSION_VERIFIED, true)
+            .remove(KEY_REVIEWER_VERIFIED)
+            .apply()
         val resolvedName = displayName?.takeIf { it.isNotBlank() } ?: cleanEmail.substringBefore("@").replaceFirstChar { it.uppercase() }
         updateOnboarding { it.copy(userName = resolvedName) }
         logAction("Sessão Google", "Entrada como $cleanEmail")
@@ -894,16 +879,97 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
         routeAfterAuthentication()
     }
 
-    fun registerNormalAccount(email: String, name: String) {
+    fun registerNormalAccount(email: String, name: String, password: String = "") {
         val cleanEmail = email.trim()
+        if (cleanEmail.equals(REVIEW_TEST_EMAIL, ignoreCase = true)) {
+            _planBannerMessage.value = "Este e-mail já está reservado. Usa o separador Entrar."
+            return
+        }
         _userEmail.value = cleanEmail; _isLoggedIn.value = true
         _isSystemAdmin.value = checkIsSystemAdmin(cleanEmail)
-        prefs.edit().putString("user_email", cleanEmail).putBoolean(KEY_SESSION_VERIFIED, true).apply()
+        val editor = prefs.edit()
+            .putString("user_email", cleanEmail)
+            .putBoolean(KEY_SESSION_VERIFIED, true)
+            .remove(KEY_REVIEWER_VERIFIED)
+        if (password.isNotEmpty()) {
+            editor.putString(passwordHashKey(cleanEmail), sha256Hex("$PASSWORD_SALT${cleanEmail.lowercase()}:$password"))
+        }
+        editor.apply()
         if (name.isNotBlank()) updateOnboarding { it.copy(userName = name.trim()) }
         logAction("Conta Criada", cleanEmail)
         _planBannerMessage.value = "Conta registada com sucesso."
         routeAfterAuthentication()
     }
+
+    fun loginWithEmailPassword(email: String, password: String): String? {
+        val cleanEmail = email.trim()
+        if (!cleanEmail.contains("@") || !cleanEmail.contains(".")) {
+            return "Introduz um e-mail válido para continuar."
+        }
+        if (password.isBlank()) {
+            return "Introduz a palavra-passe para entrar."
+        }
+        // Full-access Google Play review account verified via salted SHA-256 digest
+        if (cleanEmail.equals(REVIEW_TEST_EMAIL, ignoreCase = true)) {
+            if (!matchesConstantTimeHex(sha256Hex("$PASSWORD_SALT$password"), REVIEW_PASS_SHA256)) {
+                return "Palavra-passe incorreta."
+            }
+            _userEmail.value = REVIEW_TEST_EMAIL
+            _isLoggedIn.value = true
+            _isSystemAdmin.value = true
+            _subscriptionTier.value = SubscriptionTier.TRAINER
+            _subscriptionStatus.value = SubscriptionStatus.PRO_ACTIVE
+            _showDay6Modal.value = false
+            prefs.edit()
+                .putString("user_email", REVIEW_TEST_EMAIL)
+                .putBoolean(KEY_SESSION_VERIFIED, true)
+                .putBoolean(KEY_REVIEWER_VERIFIED, true)
+                .putBoolean(KEY_ONBOARDED, true)
+                .putString("sub_tier", SubscriptionTier.TRAINER.name)
+                .putString("sub_status", SubscriptionStatus.PRO_ACTIVE.key)
+                .apply()
+            updateOnboarding { it.copy(userName = "Avaliador", accountType = AccountType.STUDENT) }
+            updateProfilePrefs { it.copy(parqCompleted = true, parqNeedsMedicalClearance = false) }
+            logAction("Sessão Iniciada", "Conta de avaliação com acesso completo")
+            _planBannerMessage.value = "Acesso completo ativado (Aluno, Personal Trainer e Admin)."
+            _currentScreen.value = AppScreen.DASHBOARD
+            return null
+        }
+
+        val savedHash = prefs.getString(passwordHashKey(cleanEmail), null)
+            ?: return "Conta não encontrada neste dispositivo. Cria uma conta primeiro."
+        val enteredHash = sha256Hex("$PASSWORD_SALT${cleanEmail.lowercase()}:$password")
+        if (!matchesConstantTimeHex(enteredHash, savedHash)) {
+            return "Palavra-passe incorreta."
+        }
+
+        _userEmail.value = cleanEmail
+        _isLoggedIn.value = true
+        _isSystemAdmin.value = checkIsSystemAdmin(cleanEmail)
+        prefs.edit()
+            .putString("user_email", cleanEmail)
+            .putBoolean(KEY_SESSION_VERIFIED, true)
+            .remove(KEY_REVIEWER_VERIFIED)
+            .apply()
+        logAction("Sessão Iniciada", "Entrada como $cleanEmail")
+        _planBannerMessage.value = "Sessão iniciada com sucesso."
+        routeAfterAuthentication()
+        return null
+    }
+
+    private fun passwordHashKey(email: String): String =
+        "pwd_hash_${sha256Hex(email.trim().lowercase()).take(16)}"
+
+    private fun sha256Hex(value: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun matchesConstantTimeHex(actual: String, expected: String): Boolean =
+        MessageDigest.isEqual(
+            actual.toByteArray(Charsets.UTF_8),
+            expected.toByteArray(Charsets.UTF_8)
+        )
 
     private fun routeAfterAuthentication() {
         if (_currentScreen.value == AppScreen.AUTH_GATE) {
@@ -918,7 +984,11 @@ class LeanCoachViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun logout() {
         _userEmail.value = null; _isLoggedIn.value = false; _isSystemAdmin.value = false
-        prefs.edit().remove("user_email").remove(KEY_SESSION_VERIFIED).apply()
+        prefs.edit()
+            .remove("user_email")
+            .remove(KEY_SESSION_VERIFIED)
+            .remove(KEY_REVIEWER_VERIFIED)
+            .apply()
         logAction("Sessão Terminada", "Utilizador saiu da conta")
         _currentScreen.value = AppScreen.AUTH_GATE
     }

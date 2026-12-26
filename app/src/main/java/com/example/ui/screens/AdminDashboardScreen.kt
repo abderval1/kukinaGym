@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Share
@@ -117,9 +116,6 @@ fun AdminDashboardScreen(viewModel: LeanCoachViewModel) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.navigateTo(AppScreen.CHAT) }) {
-                        Icon(Icons.Default.Chat, contentDescription = "Chat")
-                    }
                     IconButton(onClick = { viewModel.navigateTo(AppScreen.NOTIFICATIONS) }) {
                         BadgedBox(badge = { if (unreadCount > 0) Badge { Text(if (unreadCount > 9) "9+" else "$unreadCount") } }) {
                             Icon(Icons.Default.Notifications, contentDescription = "Notificações", tint = MaterialTheme.colorScheme.primary)

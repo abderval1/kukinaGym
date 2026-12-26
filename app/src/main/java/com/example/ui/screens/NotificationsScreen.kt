@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -174,7 +173,6 @@ fun NotificationsScreen(viewModel: LeanCoachViewModel) {
                 items(filtered, key = { it.id }) { item ->
                     val icon = when (item.category) {
                         "PAIN" -> Icons.Default.Warning
-                        "CHAT" -> Icons.Default.Chat
                         "PAYMENT" -> Icons.Default.Payments
                         "WORKOUT" -> Icons.Default.FitnessCenter
                         else -> Icons.Default.NotificationsActive

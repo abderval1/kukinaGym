@@ -23,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
@@ -147,12 +146,6 @@ fun DashboardScreen(viewModel: LeanCoachViewModel) {
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { viewModel.navigateTo(AppScreen.CHAT) },
-                        modifier = Modifier.testTag("dashboard_chat_button")
-                    ) {
-                        Icon(Icons.Default.Chat, contentDescription = "Chat", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                     IconButton(
                         onClick = { viewModel.navigateTo(AppScreen.NOTIFICATIONS) },
                         modifier = Modifier.testTag("dashboard_notifications_button")

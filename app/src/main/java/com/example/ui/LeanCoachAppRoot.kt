@@ -13,7 +13,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AppAccent
 import com.example.ui.screens.AdminDashboardScreen
 import com.example.ui.screens.AuthGateScreen
-import com.example.ui.screens.ChatScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.GeneratingPlanScreen
 import com.example.ui.screens.MealPlanScreen
@@ -55,7 +54,6 @@ fun LeanCoachAppRoot(viewModel: LeanCoachViewModel = viewModel()) {
                     AppScreen.PROGRESS -> ProgressScreen(viewModel)
                     AppScreen.PROFILE -> ProfileScreen(viewModel)
                     AppScreen.NOTIFICATIONS -> NotificationsScreen(viewModel)
-                    AppScreen.CHAT -> ChatScreen(viewModel)
                     AppScreen.SUBSCRIPTION -> SubscriptionScreen(viewModel)
                     AppScreen.ADMIN_DASHBOARD -> AdminDashboardScreen(viewModel)
                 }

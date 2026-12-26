@@ -263,4 +263,46 @@ class LeanCoachViewModelTest {
         assertFalse(afterLogoutVm.isLoggedIn.value)
         assertEquals(AppScreen.AUTH_GATE, afterLogoutVm.currentScreen.value)
     }
+
+    @Test
+    fun reviewerTestAccount_requiresPasswordAndUnlocksAllFeatures() {
+        val vm = LeanCoachViewModel(app)
+
+        // Wrong password must fail
+        val wrongErr = vm.loginWithEmailPassword("usuario@email.com", "errada")
+        assertNotNull(wrongErr)
+        assertFalse(vm.isLoggedIn.value)
+        assertFalse(vm.isSystemAdmin.value)
+
+        // Google login with reviewer email must NOT grant admin privileges
+        vm.loginWithGoogleAccount("usuario@email.com", "Test")
+        assertFalse(vm.isSystemAdmin.value)
+        vm.logout()
+
+        // Valid reviewer credentials unlock all features + Trainer + System Admin
+        val okErr = vm.loginWithEmailPassword("usuario@email.com", "usuario123")
+        assertEquals(null, okErr)
+        assertTrue(vm.isLoggedIn.value)
+        assertTrue(vm.isSystemAdmin.value)
+        assertEquals(SubscriptionTier.TRAINER, vm.subscriptionTier.value)
+        assertEquals(com.example.data.SubscriptionStatus.PRO_ACTIVE, vm.subscriptionStatus.value)
+        assertEquals(AppScreen.DASHBOARD, vm.currentScreen.value)
+
+        // Persists across relaunch until logout
+        val relaunched = LeanCoachViewModel(app)
+        assertTrue(relaunched.isLoggedIn.value)
+        assertTrue(relaunched.isSystemAdmin.value)
+        assertEquals(SubscriptionTier.TRAINER, relaunched.subscriptionTier.value)
+
+        relaunched.logout()
+        assertFalse(relaunched.isSystemAdmin.value)
+        assertEquals(AppScreen.AUTH_GATE, relaunched.currentScreen.value)
+
+        // Normal account registration + password login
+        relaunched.registerNormalAccount("cliente@example.com", "Cliente", "segredo123")
+        relaunched.logout()
+        assertNotNull(relaunched.loginWithEmailPassword("cliente@example.com", "errada"))
+        assertEquals(null, relaunched.loginWithEmailPassword("cliente@example.com", "segredo123"))
+        assertFalse(relaunched.isSystemAdmin.value)
+    }
 }

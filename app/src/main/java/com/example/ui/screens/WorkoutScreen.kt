@@ -541,13 +541,6 @@ fun WorkoutScreen(viewModel: LeanCoachViewModel) {
                                     Text(strings.saveBtn)
                                 }
                                 OutlinedButton(
-                                    onClick = { viewModel.navigateTo(AppScreen.CHAT) },
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("Enviar vídeo / dúvida ao Personal")
-                                }
-                                OutlinedButton(
                                     onClick = {
                                         currentExerciseIndex = 0
                                         currentSet = 1

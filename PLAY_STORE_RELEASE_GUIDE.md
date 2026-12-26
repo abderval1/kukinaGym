@@ -82,7 +82,7 @@ A Google exige que o **primeiro** `.aab` seja enviado manualmente no painel:
    - **Eliminação de conta**: cola o link `.../delete-account.html` e informa o fluxo existente em *Perfil → Eliminar Conta e Dados*.
    - **Segurança dos dados (Data Safety)**: declara os dados recolhidos (email/nome, peso/medidas, fotos opcionais, histórico de treino).
    - **Saúde e Fitness**: seleciona *Atividade física e bem-estar*.
-   - **Classificação indicativa**, **Público-alvo**, **Anúncios** (Não), **Acesso à app** (fornece uma conta de teste para o revisor da Google, pois a app exige login).
+   - **Classificação indicativa**, **Público-alvo**, **Anúncios** (Não), **Acesso à app** (fornece a conta de avaliação já configurada: `usuario@email.com` / `usuario123`, que desbloqueia Aluno, Personal Trainer e Admin).
 6. Preenche a **Ficha da Play Store** (descrição curta, completa, ícone 512×512, banner 1024×500 e capturas de ecrã de telemóvel).
 
 ---
