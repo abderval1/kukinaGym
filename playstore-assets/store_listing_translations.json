@@ -1,0 +1,96 @@
+{
+  "app": "Kukina Gym",
+  "languages": [
+    {
+      "locale": "pt-PT",
+      "language": "Português",
+      "title": "Kukina Gym",
+      "short_description": "Treinos guiados, evolução física, nutrição simples e lembretes do treinador.",
+      "full_description": "Organize a sua rotina de treino, alimentação e evolução física num só lugar com o Kukina Gym.\n\n• Plano adaptado ao seu objetivo: escolha entre Hipertrofia, Perda de Peso, Condicionamento, Força ou Mobilidade, de acordo com o local de treino (ginásio, casa, halteres ou ar livre), nível e dias por semana.\n• Execução de treino guiada: registe cargas e repetições vendo o histórico do treino anterior, use o cronómetro de descanso automático com alerta, troque exercícios equivalentes e siga blocos integrados de aquecimento e alongamento.\n• Modo rápido e modo offline: ative o treino Express de 25 minutos quando tiver pouco tempo e descarregue a semana inteira para treinar sem internet.\n• Evolução e recordes pessoais: acompanhe peso corporal, medidas, cálculo automático de IMC, volume treinado, recordes pessoais e galeria privada de fotos Antes e Depois.\n• Personalização e hábitos diários: alterne entre modo claro e escuro, escolha a cor de destaque e registe treino, dieta e hidratação em poucos toques.\n• Segurança física: inclui questionário PAR-Q antes do primeiro treino e ligação opcional ao Google Health Connect.\n• Ferramentas para Personal Trainer: gestão de carteira de alunos, fichas de treino, avaliações físicas e envio de lembretes unidirecionais de treino e incentivo diretamente para as notificações do aluno.\n• Disponível em 13 idiomas."
+    },
+    {
+      "locale": "en-US",
+      "language": "English",
+      "title": "Kukina Gym",
+      "short_description": "Guided workouts, progress tracking, simple nutrition, and trainer reminders.",
+      "full_description": "Organize your training routine, meals, and physical progress in one place with Kukina Gym.\n\n• Goal-based plans: choose Hypertrophy, Fat Loss, Conditioning, Strength, or Mobility tailored to your training location (gym, home, dumbbells, or outdoors), level, and weekly schedule.\n• Guided workout player: log weights and reps while seeing your previous session, use the automatic rest timer with alerts, swap equivalent exercises, and follow built-in warm-up and cool-down blocks.\n• Express and offline modes: switch to a 25-minute Express workout on busy days and download your weekly plan to train without internet.\n• Progress and personal records: track body weight, measurements, automatic BMI, training volume, personal records, and a private Before and After photo gallery.\n• Custom theme and daily habits: switch between light and dark modes, pick your accent color, and check off workout, nutrition, and water goals in seconds.\n• Health and safety: includes a PAR-Q readiness questionnaire before your first workout and optional Google Health Connect integration.\n• Personal Trainer tools: manage clients, build workout templates, track physical assessments, and send one-way workout reminders directly to student notifications.\n• Available in 13 languages."
+    },
+    {
+      "locale": "es-ES",
+      "language": "Español",
+      "title": "Kukina Gym",
+      "short_description": "Entrenos guiados, evolución física, nutrición simple y recordatorios.",
+      "full_description": "Organiza tu rutina de entrenamiento, comidas y evolución física en un solo lugar con Kukina Gym.\n\n• Plan según tu objetivo: Hipertrofia, Pérdida de Peso, Acondicionamiento, Fuerza o Movilidad, adaptado al lugar de entreno (gimnasio, casa, mancuernas o aire libre), nivel y días por semana.\n• Entreno guiado: registra cargas y repeticiones viendo la sesión anterior, usa el temporizador de descanso automático, cambia ejercicios equivalentes y sigue bloques de calentamiento y estiramiento.\n• Modo rápido y sin conexión: activa la sesión Express de 25 minutos cuando tengas poco tiempo y descarga tu semana para entrenar sin internet.\n• Progreso y récords personales: registra peso, medidas, cálculo automático de IMC, volumen entrenado, récords personales y galería privada de fotos Antes y Después.\n• Tema personalizable y hábitos diarios: modo claro u oscuro, color de acento a elección y registro rápido de entreno, dieta e hidratación.\n• Seguridad física: cuestionario PAR-Q antes del primer entrenamiento e integración opcional con Google Health Connect.\n• Herramientas para Entrenador Personal: gestión de alumnos, rutinas, evaluaciones físicas y envío de recordatorios unidireccionales de entrenamiento a las notificaciones del alumno.\n• Disponible en 13 idiomas."
+    },
+    {
+      "locale": "fr-FR",
+      "language": "Français",
+      "title": "Kukina Gym",
+      "short_description": "Entraînements guidés, suivi de progression, nutrition et rappels.",
+      "full_description": "Organisez votre programme sportif, vos repas et votre évolution physique au même endroit avec Kukina Gym.\n\n• Programme adapté à votre objectif : Hypertrophie, Perte de Poids, Endurance, Force ou Mobilité selon votre lieu d'entraînement (salle, maison, haltères ou extérieur), votre niveau et vos jours disponibles.\n• Séance guidée : enregistrez charges et répétitions avec l'historique précédent, utilisez le minuteur de repos automatique, remplacez un exercice équivalent et suivez l'échauffement et les étirements.\n• Mode Express et hors ligne : lancez une séance rapide de 25 minutes et téléchargez votre semaine pour vous entraîner sans connexion.\n• Évolution et records personnels : suivez poids, mensurations, IMC automatique, volume soulevé, records personnels et galerie privée Avant/Après.\n• Apparence et habitudes quotidiennes : mode clair ou sombre, couleur d'accent au choix et suivi rapide de l'entraînement, de la nutrition et de l'hydratation.\n• Sécurité physique : questionnaire PAR-Q avant le premier entraînement et connexion optionnelle à Google Health Connect.\n• Outils Coach Personnel : gestion des clients, création de fiches, bilans et envoi de rappels unidirectionnels directement dans les notifications des élèves.\n• Disponible en 13 langues."
+    },
+    {
+      "locale": "ru-RU",
+      "language": "Русский",
+      "title": "Kukina Gym",
+      "short_description": "Тренировки, дневник прогресса, питание и напоминания тренера.",
+      "full_description": "Организуйте тренировки, питание и отслеживание прогресса в одном приложении с Kukina Gym.\n\n• План под вашу цель: набор мышечной массы, снижение веса, выносливость, сила или мобильность с учетом места занятий (зал, дом, гантели или улица), уровня и графика.\n• Пошаговое выполнение: записывайте вес и повторения с отображением прошлого результата, используйте автоматический таймер отдыха, заменяйте упражнения на аналогичные и выполняйте разминку и заминку.\n• Быстрый и офлайн-режим: тренировка на 25 минут для занятых дней и загрузка недели для занятий без интернета.\n• Прогресс и личные рекорды: вес тела, замеры, расчет ИМТ, объем нагрузок, личные рекорды и приватная галерея фото До/После.\n• Оформление и привычки: светлая и темная темы, выбор акцентного цвета и быстрая отметка тренировки, питания и воды.\n• Безопасность: анкета PAR-Q перед началом занятий и необязательное подключение к Google Health Connect.\n• Для персонального тренера: ведение клиентов, создание программ, оценки и отправка односторонних напоминаний о тренировках.\n• Поддержка 13 языков."
+    },
+    {
+      "locale": "zh-CN",
+      "language": "中文",
+      "title": "Kukina Gym",
+      "short_description": "科学训练记录、体态进度追踪、简洁饮食计划与教练提醒。",
+      "full_description": "使用 Kukina Gym 在一处管理您的训练计划、饮食与身体变化。\n\n• 按目标定制计划：涵盖增肌、减脂、耐力、力量与柔韧训练，支持健身房、居家徒手、哑铃弹力带及户外场景。\n• 引导式训练记录：自动显示上次重量和次数，内置自动休息计时器与提醒、动作快速替换以及热身与拉伸模块。\n• 快速模式与离线使用：时间紧张时可切换 25 分钟精简训练，并可下载整周计划无网络使用。\n• 进度与个人纪录：记录体重、围度、自动计算 BMI、训练总量、个人最佳成绩，并提供私密前后对比相册。\n• 主题与每日习惯：支持浅色与深色模式、多款强调色，快速打卡训练、饮食与饮水。\n• 运动安全：首次训练前提供 PAR-Q 健康筛查问卷，并支持可选的 Google Health Connect 连接。\n• 私人教练工具：学员管理、训练模板、体测记录以及向学员通知发送单向训练提醒。\n• 支持 13 种语言。"
+    },
+    {
+      "locale": "hi-IN",
+      "language": "हिन्दी",
+      "title": "Kukina Gym",
+      "short_description": "निर्देशित वर्कआउट, प्रगति ट्रैकर, सरल पोषण और ट्रेनर रिमाइंडर।",
+      "full_description": "Kukina Gym के साथ अपनी ट्रेनिंग, भोजन और शारीरिक प्रगति को एक ही जगह पर व्यवस्थित करें।\n\n• लक्ष्य के अनुसार प्लान: मसल गेन, वेट लॉस, स्टैमिना, स्ट्रेंथ या मोबिलिटी — जिम, घर, डंबल या आउटडोर और अपने समय के अनुसार।\n• निर्देशित वर्कआउट: पिछली बार का वजन और रेप्स देखें, ऑटोमैटिक रेस्ट टाइमर का उपयोग करें, वैकल्पिक एक्सरसाइज बदलें और वार्म-अप व स्ट्रेचिंग पूरा करें।\n• एक्सप्रेस और ऑफ़लाइन मोड: कम समय में 25 मिनट का क्विक वर्कआउट करें और बिना इंटरनेट ट्रेनिंग के लिए साप्ताहिक प्लान सेव करें।\n• प्रगति और पर्सनल रिकॉर्ड: वजन, बॉडी माप, ऑटोमैटिक BMI, टोटल वॉल्यूम, पर्सनल रिकॉर्ड और प्राइवेट Before/After फोटो गैलरी।\n• थीम और दैनिक आदतें: लाइट/डार्क मोड, पसंद का एक्सेंट रंग और वर्कआउट, डाइट व पानी की त्वरित ट्रैकिंग।\n• सुरक्षा: पहले वर्कआउट से पहले PAR-Q स्वास्थ्य प्रश्नावली और वैकल्पिक Google Health Connect जुड़ाव।\n• पर्सनल ट्रेनर टूल्स: क्लाइंट मैनेजमेंट, वर्कआउट टेम्प्लेट, फिटनेस मूल्यांकन और छात्रों के लिए वन-वे वर्कआउट रिमाइंडर।\n• 13 भाषाओं में उपलब्ध।"
+    },
+    {
+      "locale": "ar",
+      "language": "العربية",
+      "title": "Kukina Gym",
+      "short_description": "تمارين موجهة، متابعة التطور، تغذية بسيطة وتذكيرات المدرب.",
+      "full_description": "نظّم روتين التمرين والتغذية ومتابعة تقدمك البدني في مكان واحد مع تطبيق Kukina Gym.\n\n• خطة حسب هدفك: تضخيم العضلات، إنقاص الوزن، اللياقة، القوة أو المرونة، حسب مكان التمرين (نادي، منزل، أوزان أو خارجي) ومستواك وعدد أيامك الأسبوعية.\n• تنفيذ موجه للتمرين: سجّل الأوزان والتكرارات مع عرض الجلسة السابقة، مؤقت راحة تلقائي مع تنبيه، استبدال التمارين المشابهة، وفقرات إحماء وإطالة مدمجة.\n• الوضع السريع ودون إنترنت: تمرين سريع لمدة 25 دقيقة في الأيام المزدحمة وإمكانية حفظ جدول الأسبوع للتمرين دون اتصال.\n• التقدم والأرقام القياسية: متابعة الوزن والقياسات وحساب مؤشر كتلة الجسم تلقائياً والأرقام القياسية ومعرض خاص لصور قبل وبعد.\n• مظهر قابل للتخصيص وعادات يومية: وضع فاتح أو داكن مع ألوان مميزة وتسجيل سريع للتمرين والتغذية والماء.\n• السلامة الجسدية: استبيان PAR-Q قبل أول تمرين وربط اختياري مع Google Health Connect.\n• أدوات المدرب الشخصي: إدارة المتدربين، إعداد الجداول، التقييمات البدنية وإرسال تذكيرات تمرين أحادية الاتجاه لإشعارات المتدرب.\n• متوفر بـ 13 لغة."
+    },
+    {
+      "locale": "de-DE",
+      "language": "Deutsch",
+      "title": "Kukina Gym",
+      "short_description": "Geführtes Training, Fortschritts-Tracker, Ernährung und Erinnerungen.",
+      "full_description": "Organisiere Training, Ernährung und körperliche Fortschritte an einem Ort mit Kukina Gym.\n\n• Plan nach Ziel: Muskelaufbau, Fettabbau, Ausdauer, Kraft oder Mobilität – passend zu Trainingsort (Studio, Zuhause, Kurzhanteln oder Outdoor), Niveau und Wochentagen.\n• Geführtes Workout: Erfasse Gewichte und Wiederholungen mit Blick auf das letzte Training, nutze den automatischen Pausentimer, tausche gleichwertige Übungen und starte mit Aufwärmen und Dehnen.\n• Express- und Offline-Modus: 25-Minuten-Einheit für volle Tage und Wochenplan zum Download für Training ohne Internet.\n• Fortschritt und Bestleistungen: Gewicht, Körpermaße, automatischer BMI, Trainingsvolumen, persönliche Rekorde und private Vorher-Nachher-Galerie.\n• Design und Tagesgewohnheiten: Heller oder dunkler Modus, Akzentfarbe nach Wahl sowie schnelles Abhaken von Training, Ernährung und Wasser.\n• Sicherheit: PAR-Q-Fragebogen vor dem ersten Training und optionale Verbindung mit Google Health Connect.\n• Tools für Personal Trainer: Kundenverwaltung, Trainingspläne, Körperanalysen und einseitige Trainingserinnerungen direkt an die Benachrichtigungen.\n• In 13 Sprachen verfügbar."
+    },
+    {
+      "locale": "ja-JP",
+      "language": "日本語",
+      "title": "Kukina Gym",
+      "short_description": "ガイド付きワークアウト、記録管理、シンプルな食事とリマインダー。",
+      "full_description": "Kukina Gym でトレーニング、食事、体の変化をひとつのアプリでまとめて管理できます。\n\n• 目標別プラン：筋肥大、減量、持久力、筋力、可動域から選択可能。ジム、自宅、ダンベル、屋外など環境と週の頻度に合わせて調整します。\n• ガイド付き実行：前回の重量と回数を表示しながら素早く記録。自動休憩タイマー、代替種目の切り替え、ウォームアップ・ストレッチも内蔵。\n• 短縮モード＆オフライン：忙しい日は25分の短縮トレーニングに切替可能。週間プランを保存して通信なしでトレーニングできます。\n• 成長記録と自己ベスト：体重、体寸法、自動BMI計算、総負荷量、自己ベスト記録、非公開のビフォーアフター写真ギャラリー。\n• テーマと毎日の習慣：ライト／ダークモード、アクセントカラー選択、運動・食事・水分を数タップで記録。\n• 安全サポート：初回前のPAR-Q健康チェック質問票、任意のGoogle Health Connect連携に対応。\n• パーソナルトレーナー機能：顧客管理、メニュー作成、身体評価、通知への一方向リマインダー送信。\n• 13言語に対応。"
+    },
+    {
+      "locale": "ko-KR",
+      "language": "한국어",
+      "title": "Kukina Gym",
+      "short_description": "가이드 운동 기록, 성장 추적, 간편 식단과 트레이너 알림.",
+      "full_description": "Kukina Gym으로 운동 루틴, 식단, 신체 변화를 한곳에서 간편하게 관리하세요.\n\n• 목표별 플랜: 근비대, 체지방 감량, 지구력, 근력, 유연성 중 선택하고 헬스장·홈트·덤벨·야외 환경과 주당 횟수에 맞춰 진행합니다.\n• 가이드 운동 진행: 이전 기록의 중량과 횟수를 확인하며 빠르게 입력하고 자동 휴식 타이머, 대체 운동 변경, 준비운동 및 정리운동 블록을 활용하세요.\n• 빠른 모드 및 오프라인: 바쁜 날에는 25분 요약 운동으로 전환하고 주간 루틴을 저장해 인터넷 없이도 이용할 수 있습니다.\n• 기록과 개인 최고 기록: 체중, 신체 치수, 자동 BMI 계산, 총 볼륨, 최고 기록, 비공개 전후 사진 갤러리를 제공합니다.\n• 테마와 일일 습관: 라이트/다크 모드, 강조 색상 선택, 운동·식단·수분 체크를 간편하게 완료하세요.\n• 안전 관리: 첫 운동 전 PAR-Q 건강 확인 설문과 선택적 Google Health Connect 연동을 지원합니다.\n• 퍼스널 트레이너 도구: 회원 관리, 루틴 템플릿, 신체 평가 및 회원 알림으로 단방향 운동 리마인더 발송.\n• 13개 언어 지원."
+    },
+    {
+      "locale": "it-IT",
+      "language": "Italiano",
+      "title": "Kukina Gym",
+      "short_description": "Allenamenti guidati, progressi, nutrizione semplice e promemoria.",
+      "full_description": "Organizza allenamenti, pasti e progressi fisici in un unico posto con Kukina Gym.\n\n• Piano per obiettivo: Ipertrofia, Perdita di Peso, Resistenza, Forza o Mobilità in base a luogo (palestra, casa, manubri o all'aperto), livello e giorni a settimana.\n• Allenamento guidato: registra carichi e ripetizioni vedendo la sessione precedente, usa il timer di recupero automatico, sostituisci gli esercizi equivalenti e segui riscaldamento e stretching.\n• Modalità rapida e offline: attiva la sessione Express da 25 minuti quando hai poco tempo e scarica la settimana per allenarti senza internet.\n• Progressi e record personali: monitora peso, misure, calcolo automatico IMC, volume allenato, record personali e galleria privata Prima e Dopo.\n• Tema e abitudini quotidiane: modalità chiara o scura, colore principale a scelta e controllo rapido di allenamento, dieta e acqua.\n• Sicurezza fisica: questionario PAR-Q prima del primo allenamento e collegamento opzionale a Google Health Connect.\n• Strumenti per Personal Trainer: gestione clienti, schede, valutazioni fisiche e invio di promemoria unidirezionali nelle notifiche dell'allievo.\n• Disponibile in 13 lingue."
+    },
+    {
+      "locale": "tr-TR",
+      "language": "Türkçe",
+      "title": "Kukina Gym",
+      "short_description": "Rehberli antrenman, gelişim takibi, sade beslenme ve hatırlatmalar.",
+      "full_description": "Antrenman rutininizi, öğünlerinizi ve fiziksel gelişiminizi Kukina Gym ile tek yerde yönetin.\n\n• Hedefe özel plan: Hipertrofi, Kilo Verme, Kondisyon, Güç veya Mobilite; salon, ev, dambıl veya açık hava seçenekleri ile seviyenize ve haftalık gün sayınıza uygun.\n• Rehberli antrenman: önceki ağırlık ve tekrarları görerek hızlı kayıt alın, otomatik dinlenme sayacı kullanın, eşdeğer hareketlerle değiştirin ve ısınma/esneme bloklarını takip edin.\n• Hızlı ve çevrimdışı mod: yoğun günlerde 25 dakikalık hızlı antrenmana geçin ve haftalık programı indirerek internetsiz çalışın.\n• Gelişim ve kişisel rekorlar: vücut ağırlığı, ölçüler, otomatik VKİ, toplam hacim, kişisel rekorlar ve gizli Öncesi/Sonrası fotoğraf galerisi.\n• Tema ve günlük alışkanlıklar: açık veya koyu mod, vurgu rengi seçimi ve antrenman, beslenme ile su takibi.\n• Fiziksel güvenlik: ilk antrenman öncesi PAR-Q sağlık anketi ve isteğe bağlı Google Health Connect bağlantısı.\n• Kişisel Antrenör araçları: öğrenci yönetimi, antrenman şablonları, değerlendirme kayıtları ve tek yönlü antrenman hatırlatmaları.\n• 13 dilde kullanılabilir."
+    }
+  ]
+}
