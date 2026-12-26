@@ -94,7 +94,7 @@ fun AuthGateScreen(viewModel: LeanCoachViewModel) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "LeanCoach",
+                text = "Kukina Gym",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -115,7 +115,7 @@ fun AuthGateScreen(viewModel: LeanCoachViewModel) {
         ) {
             LeanCoachImage(
                 resId = R.drawable.img_hero_workout,
-                contentDescription = "LeanCoach",
+                contentDescription = "Kukina Gym",
                 modifier = Modifier.fillMaxSize()
             )
             Box(

@@ -139,7 +139,7 @@ fun OnboardingScreen(viewModel: LeanCoachViewModel) {
                         }
                     }
                     Text(
-                        text = "LeanCoach",
+                        text = "Kukina Gym",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary

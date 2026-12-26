@@ -1,5 +1,5 @@
 {
-  "name": "LeanCoach",
+  "name": "Kukina Gym",
   "description": "Plano de treino adaptado, refeições simples, check-in diário e plano de 28 dias para não desistir.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

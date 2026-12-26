@@ -1,4 +1,4 @@
-# Guia de Publicação Automática — LeanCoach (GitHub → Google Play Store)
+# Guia de Publicação Automática — Kukina Gym (GitHub → Google Play Store)
 
 Este projeto já está preparado para **testar, compilar, assinar e enviar automaticamente** novas versões (`.aab`) para a **Google Play Store** sempre que enviares alterações para a branch `main` no GitHub.
 
@@ -9,7 +9,7 @@ Este projeto já está preparado para **testar, compilar, assinar e enviar autom
 - **Versionamento automático**: `app/build.gradle.kts` aceita `APP_VERSION_CODE` e `APP_VERSION_NAME` automaticamente via GitHub Actions (evita erro de `versionCode` repetido na Play Store).
 - **Regras de segurança**: `.gitignore` protege chaves `.jks`, `.keystore`, `.aab`, `.apk` e `play-service-account.json` contra envios acidentais.
 - **Regras R8/ProGuard**: `app/proguard-rules.pro` configurado para Room, Moshi, Firebase e Credential Manager.
-- **Conformidade Play Store**: Sem permissões amplas de armazenamento (usa `PickVisualMedia` e `FileProvider`), título com menos de 30 caracteres (`LeanCoach`), ecrãs de Política de Privacidade, Termos de Uso, eliminação de conta no Perfil e questionário de saúde PAR-Q.
+- **Conformidade Play Store**: Sem permissões amplas de armazenamento (usa `PickVisualMedia` e `FileProvider`), título com menos de 30 caracteres (`Kukina Gym`), ecrãs de Política de Privacidade, Termos de Uso, eliminação de conta no Perfil e questionário de saúde PAR-Q.
 - **Backup limpo**: `backup_rules.xml` e `data_extraction_rules.xml` excluem `leancoach_prefs.xml` para que reinstalações comecem sempre no ecrã de Login.
 
 ---
@@ -18,11 +18,11 @@ Este projeto já está preparado para **testar, compilar, assinar e enviar autom
 A Google Play **não aceita** `com.example`. Antes de enviar para a Play Store, no teu repositório local/GitHub:
 1. Abre `app/build.gradle.kts` e altera **apenas** `applicationId`:
    ```kotlin
-   applicationId = "com.leancoach.app" // usa um identificador único teu
+   applicationId = "com.kukinagym.app" // usa um identificador único teu
    ```
 2. Abre `.github/workflows/deploy-playstore.yml` e coloca o **mesmo** valor em:
    ```yaml
-   packageName: com.leancoach.app
+   packageName: com.kukinagym.app
    ```
 3. Se usares Firebase Auth/App Check na versão final, adiciona essa mesma app Android na consola do Firebase, descarrega o novo `app/google-services.json` e substitui o atual.
 4. *(Opcional)* Se quiseres gerar também APK mais leve no futuro, configura `isMinifyEnabled = true` apenas depois de testar o bundle em Teste Interno.
@@ -68,7 +68,7 @@ Faz push para `main`. O GitHub Actions vai compilar, assinar e guardar o ficheir
 ## Passo 4 — Criar a app na Google Play Console e fazer o 1.º envio manual
 A Google exige que o **primeiro** `.aab` seja enviado manualmente no painel:
 1. Acede à [Google Play Console](https://play.google.com/console) e cria a conta de programador (taxa única de US$ 25).
-2. Clica em **Criar app**: Nome `LeanCoach`, Idioma padrão `Português`, Tipo `App`, Gratuita/Paga.
+2. Clica em **Criar app**: Nome `Kukina Gym`, Idioma padrão `Português`, Tipo `App`, Gratuita/Paga.
 3. Ativa o **Play App Signing** (recomendado pela Google — protege a chave final).
 4. Vai a **Testes → Teste interno → Criar nova versão** e carrega o ficheiro `app-release.aab` descarregado dos Artifacts do GitHub.
 5. Preenche em **Conteúdo da app**:
@@ -93,7 +93,7 @@ A Google exige que o **primeiro** `.aab` seja enviado manualmente no painel:
 3. Dentro da conta de serviço → **Chaves → Adicionar chave → JSON** (descarrega o ficheiro `.json`).
 4. Na **Google Play Console → Utilizadores e permissões → Convidar novos utilizadores**:
    - Cola o email da conta de serviço.
-   - Dá permissão apenas à app **LeanCoach**: *Ver informações da app*, *Gerir versões de teste* e *Gerir faixas de produção* (se quiseres publicar direto).
+   - Dá permissão apenas à app **Kukina Gym**: *Ver informações da app*, *Gerir versões de teste* e *Gerir faixas de produção* (se quiseres publicar direto).
 5. Volta ao GitHub (**Settings → Secrets and variables → Actions**) e cria o secret:
    - **`PLAY_SERVICE_ACCOUNT_JSON`** → cola todo o conteúdo do ficheiro `.json` (depois apaga o `.json` do disco).
 

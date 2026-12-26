@@ -13,8 +13,8 @@ import com.example.R
 
 object NotificationHelper {
     const val CHANNEL_ID = "leancoach_alerts"
-    private const val CHANNEL_NAME = "LeanCoach Alertas"
-    private const val CHANNEL_DESC = "Notificações de treino, feedback, pagamentos e mensagens."
+    private const val CHANNEL_NAME = "Kukina Gym Alertas"
+    private const val CHANNEL_DESC = "Notificações de treino, feedback, pagamentos e lembretes."
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

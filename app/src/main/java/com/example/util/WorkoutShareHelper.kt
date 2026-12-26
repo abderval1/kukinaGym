@@ -45,7 +45,7 @@ object WorkoutShareHelper {
             "${context.packageName}.fileprovider",
             file
         )
-        val shareText = "Concluí o treino \"$workoutTitle\" no LeanCoach: ${durationMinutes} min • ${totalVolumeKg.toInt()} kg levantados • $setsCount séries!"
+        val shareText = "Concluí o treino \"$workoutTitle\" no Kukina Gym: ${durationMinutes} min • ${totalVolumeKg.toInt()} kg levantados • $setsCount séries!"
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
@@ -121,7 +121,7 @@ object WorkoutShareHelper {
             color = textSecondary
             textSize = 40f
         }
-        canvas.drawText(userName.ifBlank { "Atleta LeanCoach" }, 80f, 410f, userPaint)
+        canvas.drawText(userName.ifBlank { "Atleta Kukina Gym" }, 80f, 410f, userPaint)
 
         // Stats Card
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = surfaceColor }
@@ -163,7 +163,7 @@ object WorkoutShareHelper {
             textSize = 52f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("LeanCoach", 80f, height - 110f, brandPaint)
+        canvas.drawText("Kukina Gym", 80f, height - 110f, brandPaint)
 
         val taglinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textSecondary

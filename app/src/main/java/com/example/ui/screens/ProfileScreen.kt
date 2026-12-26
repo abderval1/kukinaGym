@@ -283,7 +283,7 @@ fun ProfileScreen(viewModel: LeanCoachViewModel) {
 
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = onboarding.userName.ifBlank { "Atleta LeanCoach" },
+                            text = onboarding.userName.ifBlank { "Atleta Kukina Gym" },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )

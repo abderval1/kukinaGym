@@ -63,7 +63,7 @@ fun TermsOfUseDialog(onDismiss: () -> Unit) {
             ) {
                 Text("1. Responsabilidade Física", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    "Os treinos e orientações oferecidos pelo LeanCoach têm carácter informativo e de acompanhamento físico. Caso tenhas respondido \"Sim\" a alguma pergunta do questionário PAR-Q, consulta um médico antes de iniciar exercícios intensos.",
+                    "Os treinos e orientações oferecidos pelo Kukina Gym têm carácter informativo e de acompanhamento físico. Caso tenhas respondido \"Sim\" a alguma pergunta do questionário PAR-Q, consulta um médico antes de iniciar exercícios intensos.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text("2. Conta e Segurança", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)

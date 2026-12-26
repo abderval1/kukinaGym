@@ -284,7 +284,7 @@ fun SubscriptionScreen(viewModel: LeanCoachViewModel) {
                 }
 
                 PlanCard(
-                    title = "LeanCoach ${strings.planPro}",
+                    title = "Kukina Gym ${strings.planPro}",
                     price = proPrice,
                     period = if (annualBilling) "/ano" else "/mês",
                     badge = if (annualBilling) "Economize 40%" else "Flexível",

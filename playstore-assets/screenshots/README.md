@@ -1,4 +1,4 @@
-# Capturas de Ecrã — Google Play Store (LeanCoach)
+# Capturas de Ecrã — Google Play Store (Kukina Gym)
 
 Pasta pronta para carregar diretamente na ficha da Google Play Console (**Assets de telemóvel → Imagens do telemóvel**).
 

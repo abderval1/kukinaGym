@@ -74,7 +74,7 @@ class LeanCoachViewModelTest {
 
         val invite = vm.getWhatsAppInviteText()
         assertTrue(invite.contains(vm.onboardingState.value.trainerCode))
-        assertTrue(invite.contains("LeanCoach"))
+        assertTrue(invite.contains("Kukina Gym"))
     }
 
     @Test

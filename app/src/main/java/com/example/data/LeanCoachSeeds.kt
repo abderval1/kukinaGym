@@ -58,6 +58,6 @@ object LeanCoachSeeds {
 
     fun buildWhatsAppInviteText(trainerName: String, trainerCode: String): String {
         val label = trainerName.ifBlank { "o teu Personal Trainer" }
-        return "Olá! Convido-te a treinar comigo no LeanCoach. Usa o meu código $trainerCode ao criar conta para ligarmos o teu plano e acompanhamento: https://leancoach.app/convite/$trainerCode (por $label)"
+        return "Olá! Convido-te a treinar comigo no Kukina Gym. Usa o meu código $trainerCode ao criar conta para ligarmos o teu plano e acompanhamento: https://kukinagym.app/convite/$trainerCode (por $label)"
     }
 }
